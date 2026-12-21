@@ -280,6 +280,41 @@ fn ranking_is_fast_on_a_large_candidate_set() {
 }
 
 #[test]
+fn extreme_timestamps_do_not_panic_the_engine() {
+    // Untrusted input: published_at_ms at the i64 extremes must simply
+    // decay to "very old"/"brand new", never overflow.
+    let mut posts = demo_posts(NOW);
+    posts[0].published_at_ms = i64::MIN;
+    posts[1].published_at_ms = i64::MAX;
+    let ranked = rank(&demo_profile("student"), &posts);
+    assert!(!ranked.is_empty());
+}
+
+#[test]
+fn duplicate_candidate_ids_are_shown_once() {
+    let mut posts = demo_posts(NOW);
+    let dupe = posts[0].clone();
+    posts.push(dupe);
+    let ranked = rank(&demo_profile("student"), &posts);
+    let occurrences = ranked
+        .iter()
+        .filter(|r| r.post.id == "relevant-quiet")
+        .count();
+    assert_eq!(occurrences, 1);
+}
+
+#[test]
+fn non_web_source_urls_are_rejected() {
+    let mut posts = demo_posts(NOW);
+    posts[0].sources[0].url = "javascript:alert(1)".to_string();
+    assert!(
+        RecommendationEngine::default()
+            .rank_posts(&demo_profile("student"), &posts, NOW, 10)
+            .is_err()
+    );
+}
+
+#[test]
 fn library_has_more_than_fifty_real_readable_books() {
     let books = demo_books(NOW);
     assert!(

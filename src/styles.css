@@ -1486,3 +1486,8 @@ dialog .settings-toggle input {
 .feed-progress-bar { height: 100%; background: var(--primary); transition: width .2s; }
 .feed-empty { color: var(--text-muted); font-size: 14px; }
 .feed-read-link { text-decoration: none; display: inline-flex; align-items: center; }
+.feed-book-controls { display: flex; flex-direction: column; gap: 8px; }
+.feed-book-controls[hidden] { display: none; }
+.feed-search { width: 100%; padding: 10px 12px; font-size: 15px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
+.feed-topic-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.feed-topic-row [data-active="true"] { background: var(--primary); color: #fff; }

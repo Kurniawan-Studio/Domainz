@@ -212,6 +212,36 @@ impl PenaltySignals {
     }
 }
 
+fn validate_sources(sources: &[SourceRef]) -> Result<(), RecoError> {
+    for source in sources {
+        // Only ordinary web links may be shown/clicked. Reject other
+        // schemes (javascript:, data:, ...) and oversized URLs outright.
+        if source.url.chars().count() > 2_000
+            || !(source.url.starts_with("https://") || source.url.starts_with("http://"))
+        {
+            return Err(RecoError::InvalidInput(format!(
+                "source URL must be an http(s) link: {}",
+                &source.url.chars().take(80).collect::<String>()
+            )));
+        }
+        if source.title.chars().count() > 200 {
+            return Err(RecoError::InvalidInput("source title is too large".into()));
+        }
+    }
+    Ok(())
+}
+
+fn validate_topics(topics: &[String]) -> Result<(), RecoError> {
+    for topic in topics {
+        if topic.trim().is_empty() || topic.chars().count() > 100 {
+            return Err(RecoError::InvalidInput(
+                "topic ids must be 1..=100 chars".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl Post {
     /// Reject untrusted input that is malformed or oversized before it
     /// reaches the scorer. Limits are generous for real posts and small
@@ -230,6 +260,8 @@ impl Post {
         if self.topics.len() > 10 || self.sources.len() > 20 {
             return Err(RecoError::InvalidInput("too many topics or sources".into()));
         }
+        validate_topics(&self.topics)?;
+        validate_sources(&self.sources)?;
         self.quality.validate()?;
         self.penalties.validate()
     }
@@ -250,6 +282,8 @@ impl Book {
         if self.topics.len() > 10 || self.sources.len() > 20 {
             return Err(RecoError::InvalidInput("too many topics or sources".into()));
         }
+        validate_topics(&self.topics)?;
+        validate_sources(&self.sources)?;
         self.quality.validate()?;
         self.penalties.validate()
     }

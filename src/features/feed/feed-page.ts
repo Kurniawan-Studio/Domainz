@@ -224,7 +224,15 @@ function readProgress(): Record<string, number> {
   try {
     const raw = globalThis.localStorage?.getItem(PROGRESS_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    // Sanitize: corrupted/manual edits must never produce NaN widths.
+    const clean: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        clean[key] = Math.min(1, Math.max(0, value));
+      }
+    }
+    return clean;
   } catch {
     return {};
   }
@@ -241,6 +249,9 @@ export function mountFeedPage(root: HTMLElement): void {
   let saved = new Set(readList(SAVED_KEY));
   let savedBooks = new Set(readList(BOOK_SAVED_KEY));
   let bookFilter: 'all' | 'saved' = 'all';
+  let bookQuery = '';
+  let bookTopic = 'all';
+  let reloadSeq = 0;
   const hidden = new Set(readList(HIDDEN_KEY));
   const progress = readProgress();
 
@@ -277,7 +288,25 @@ export function mountFeedPage(root: HTMLElement): void {
 
   const status = el('p', 'feed-status', 'Loading…');
   const list = el('section', 'feed-list');
-  shell.append(header, tabs, status, list);
+
+  // Book controls live outside the list so typing in search never loses
+  // focus when the list re-renders.
+  const bookControls = el('div', 'feed-book-controls');
+  bookControls.hidden = true;
+  const bookSearch = document.createElement('input');
+  bookSearch.type = 'search';
+  bookSearch.className = 'feed-search';
+  bookSearch.placeholder = 'Search by title or author…';
+  bookSearch.setAttribute('aria-label', 'Search books');
+  bookSearch.dataset.bookSearch = '';
+  bookSearch.addEventListener('input', () => {
+    bookQuery = bookSearch.value.trim().toLowerCase();
+    renderList();
+  });
+  const topicChips = el('div', 'feed-topic-row');
+  bookControls.append(bookSearch, topicChips);
+
+  shell.append(header, tabs, status, bookControls, list);
   root.append(shell);
 
   function tabButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -294,12 +323,17 @@ export function mountFeedPage(root: HTMLElement): void {
     tab = next;
     feedTab.dataset.active = String(tab === 'feed');
     bookTab.dataset.active = String(tab === 'book');
+    bookControls.hidden = tab !== 'book';
     renderList();
   }
 
   async function reload(): Promise<void> {
+    const seq = ++reloadSeq;
     status.textContent = 'Loading…';
-    [posts, books] = await Promise.all([fetchFeed(profile), fetchBooks(profile)]);
+    const [nextPosts, nextBooks] = await Promise.all([fetchFeed(profile), fetchBooks(profile)]);
+    if (seq !== reloadSeq) return; // a newer reload superseded this one
+    posts = nextPosts;
+    books = nextBooks;
     status.textContent = posts.length === 0
       ? 'No content yet.'
       : `${posts.length} items ranked by the Rust engine for relevance, quality, and learning value — not likes.`;
@@ -335,10 +369,42 @@ export function mountFeedPage(root: HTMLElement): void {
       filterBar.append(allButton, savedButton);
       list.append(filterBar);
 
-      const visible =
-        bookFilter === 'saved' ? books.filter((b) => savedBooks.has(b.book.id)) : books;
+      // Topic chips (rebuilt each render; the search input lives outside
+      // this list, so rebuilding never steals focus from typing).
+      topicChips.replaceChildren();
+      const topics = [...new Set(books.flatMap((b) => b.book.topics))].sort();
+      for (const topic of ['all', ...topics]) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'button button--quiet';
+        chip.textContent = topic === 'all' ? 'All topics' : `#${topic}`;
+        chip.dataset.active = String(bookTopic === topic);
+        chip.addEventListener('click', () => {
+          bookTopic = topic;
+          renderList();
+        });
+        topicChips.append(chip);
+      }
+
+      let visible = bookFilter === 'saved' ? books.filter((b) => savedBooks.has(b.book.id)) : books;
+      if (bookTopic !== 'all') visible = visible.filter((b) => b.book.topics.includes(bookTopic));
+      if (bookQuery) {
+        visible = visible.filter(
+          (b) =>
+            b.book.title.toLowerCase().includes(bookQuery) ||
+            b.book.author.name.toLowerCase().includes(bookQuery),
+        );
+      }
       if (visible.length === 0) {
-        list.append(el('p', 'feed-empty', 'No saved books yet. Tap "Save book" on any book and it will wait for you here.'));
+        list.append(
+          el(
+            'p',
+            'feed-empty',
+            bookQuery || bookTopic !== 'all'
+              ? 'No books match that search. Try another word or topic.'
+              : 'No saved books yet. Tap "Save book" on any book and it will wait for you here.',
+          ),
+        );
       }
       for (const item of visible) list.append(bookCard(item));
     }

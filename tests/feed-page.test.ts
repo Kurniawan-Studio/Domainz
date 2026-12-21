@@ -149,6 +149,29 @@ describe('feed page', () => {
     expect(text).toContain('Read free');
   });
 
+  it('book search filters by title without losing the input', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountFeedPage(root);
+    await tick();
+    await tick();
+
+    const booksTab = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Books');
+    booksTab?.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const search = root.querySelector<HTMLInputElement>('input[data-book-search]');
+    expect(search).toBeTruthy();
+    search!.value = 'feynman';
+    search!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const text = root.textContent ?? '';
+    expect(text).toContain('The Feynman Lectures on Physics');
+    expect(text).not.toContain('Psychology 2e');
+    // Input survived the re-render (same element, value intact).
+    expect(root.querySelector<HTMLInputElement>('input[data-book-search]') === search).toBe(true);
+  });
+
   it('fallback feed keeps the viral-shallow post last', () => {
     const items = fallbackFeed();
     expect(items[items.length - 1]?.post.id).toBe('viral-shallow');

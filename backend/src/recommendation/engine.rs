@@ -23,7 +23,7 @@
 //!    (sources present, corrections handled, ...). They never claim
 //!    the engine has verified a claim is true.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -127,7 +127,9 @@ fn freshness_of(
     content_type: ContentType,
     learning_value: f64,
 ) -> f64 {
-    let age_days = ((now_ms - published_at_ms).max(0) as f64) / MS_PER_DAY as f64;
+    // saturating_sub: published_at_ms is untrusted input — an extreme
+    // value must decay to "very old", never overflow/panic the engine.
+    let age_days = (now_ms.saturating_sub(published_at_ms).max(0) as f64) / MS_PER_DAY as f64;
     let raw = 0.5_f64.powf(age_days / config.freshness_half_life_days);
     if content_type.is_evergreen() && learning_value >= 0.6 {
         raw.max(config.evergreen_floor)
@@ -245,8 +247,13 @@ impl RecommendationEngine {
         }
 
         let mut scored: Vec<RankedPost> = Vec::new();
+        let mut seen_post_ids: BTreeSet<&str> = BTreeSet::new();
         for post in posts {
             post.validate()?;
+            // Duplicate candidates (same id twice) must not show twice.
+            if !seen_post_ids.insert(post.id.as_str()) {
+                continue;
+            }
             if profile.hidden_post_ids.contains(&post.id)
                 || profile.hidden_author_ids.contains(&post.author.id)
                 || post
@@ -317,8 +324,12 @@ impl RecommendationEngine {
         }
 
         let mut ranked: Vec<RankedBook> = Vec::new();
+        let mut seen_book_ids: BTreeSet<&str> = BTreeSet::new();
         for book in books {
             book.validate()?;
+            if !seen_book_ids.insert(book.id.as_str()) {
+                continue;
+            }
             if profile.hidden_author_ids.contains(&book.author.id)
                 || book
                     .topics
