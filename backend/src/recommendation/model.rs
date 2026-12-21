@@ -111,6 +111,17 @@ fn default_content_type() -> ContentType {
     ContentType::Article
 }
 
+/// Difficulty level of a book, so material can be matched to the
+/// reader's current ability instead of overwhelming (or boring) them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum BookLevel {
+    Beginner,
+    #[default]
+    Student,
+    Advanced,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Book {
     pub id: String,
@@ -118,6 +129,8 @@ pub struct Book {
     pub author: Author,
     pub description: String,
     pub topics: Vec<String>,
+    #[serde(default)]
+    pub level: BookLevel,
     pub chapters: u32,
     #[serde(default)]
     pub sources: Vec<SourceRef>,

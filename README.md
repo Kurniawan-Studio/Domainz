@@ -6,11 +6,16 @@ interests, ranked by how much it teaches — not by likes.
 ## Experience
 
 - **Feed** — useful posts at your level (Beginner / Student / Advanced),
-  each with sources and an explanation of *why* it was recommended.
+  each showing its signal breakdown (relevance, quality, learning,
+  credibility) and *why* it was recommended, with topic filters.
   Unsupported claims and engagement bait are flagged or pushed down.
-- **Books** — real books that are free from their publishers:
-  OpenStax textbooks (Rice University), *The Feynman Lectures on
-  Physics* (Caltech), and public-domain classics from Project Gutenberg.
+- **Books** — 54+ real books that are free from their publishers,
+  structured by subject and level (Beginner / Student / Advanced) so
+  material matches the reader's ability: OpenStax textbooks (Rice
+  University), *The Feynman Lectures on Physics* (Caltech), free
+  programming books (Green Tea Press), and Project Gutenberg classics
+  and useful nonfiction. Search, subject/level filters, saved books,
+  and reading progress are built in.
 
 The code editor from the earlier Domain project was removed entirely:
 DomainZ is for learning, not coding.

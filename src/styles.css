@@ -1491,3 +1491,10 @@ dialog .settings-toggle input {
 .feed-search { width: 100%; padding: 10px 12px; font-size: 15px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
 .feed-topic-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .feed-topic-row [data-active="true"] { background: var(--primary); color: #fff; }
+.feed-chip--level { background: var(--primary-soft); }
+.feed-signals { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+.feed-signal-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); }
+.feed-signal-label { min-width: 92px; }
+.feed-signal-track { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
+.feed-signal-fill { height: 100%; background: var(--primary); }
+@media (max-width: 560px) { .feed-signals { grid-template-columns: 1fr; } }

@@ -58,6 +58,7 @@ export interface BookItem {
   author: { id: string; name: string; is_new_creator: boolean };
   description: string;
   topics: string[];
+  level: string;
   chapters: number;
   sources: SourceItem[];
   published_at_ms: number;
@@ -172,11 +173,11 @@ export function fallbackFeed(): RankedPostItem[] {
 export function fallbackBooks(): RankedBookItem[] {
   const make = (
     id: string, title: string, authorName: string, description: string,
-    topics: string[], chapters: number, sourceTitle: string, sourceUrl: string,
+    topics: string[], level: string, chapters: number, sourceTitle: string, sourceUrl: string,
   ): RankedBookItem => ({
     book: {
       id, title, author: { id, name: authorName, is_new_creator: false },
-      description, topics, chapters, sources: [{ title: sourceTitle, url: sourceUrl }],
+      description, topics, level, chapters, sources: [{ title: sourceTitle, url: sourceUrl }],
       published_at_ms: Date.now() - 86_400_000 * 30,
     },
     score: 0.85,
@@ -187,16 +188,16 @@ export function fallbackBooks(): RankedBookItem[] {
   return [
     make('book-psychology-2e', 'Psychology 2e', 'OpenStax (Rice University)',
       'The free introductory psychology textbook used by colleges worldwide — brain, memory, learning, and behavior.',
-      ['psychology'], 14, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/psychology-2e'),
+      ['psychology'], 'student', 14, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/psychology-2e'),
     make('book-anatomy', 'Anatomy and Physiology', 'OpenStax (Rice University)',
       'Free textbook covering the human body systems, from cells to organs.',
-      ['biology'], 28, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/anatomy-and-physiology'),
+      ['biology'], 'advanced', 28, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/anatomy-and-physiology'),
     make('book-feynman', 'The Feynman Lectures on Physics', 'California Institute of Technology',
       'Richard Feynman’s legendary lectures, published free online by Caltech.',
-      ['science'], 52, 'Caltech — read free online', 'https://www.feynmanlectures.caltech.edu/'),
+      ['science'], 'advanced', 52, 'Caltech — read free online', 'https://www.feynmanlectures.caltech.edu/'),
     make('book-pride', 'Pride and Prejudice', 'Jane Austen (Project Gutenberg)',
       'The classic novel, free in the public domain from Project Gutenberg.',
-      ['literature'], 61, 'Project Gutenberg — free ebook', 'https://www.gutenberg.org/ebooks/1342'),
+      ['literature'], 'student', 61, 'Project Gutenberg — free ebook', 'https://www.gutenberg.org/ebooks/1342'),
   ];
 }
 
@@ -251,6 +252,8 @@ export function mountFeedPage(root: HTMLElement): void {
   let bookFilter: 'all' | 'saved' = 'all';
   let bookQuery = '';
   let bookTopic = 'all';
+  let bookLevel = 'all';
+  let feedTopic = 'all';
   let reloadSeq = 0;
   const hidden = new Set(readList(HIDDEN_KEY));
   const progress = readProgress();
@@ -304,9 +307,13 @@ export function mountFeedPage(root: HTMLElement): void {
     renderList();
   });
   const topicChips = el('div', 'feed-topic-row');
-  bookControls.append(bookSearch, topicChips);
+  const levelChips = el('div', 'feed-topic-row');
+  bookControls.append(bookSearch, topicChips, levelChips);
 
-  shell.append(header, tabs, status, bookControls, list);
+  const feedTopicRow = el('div', 'feed-topic-row');
+  feedTopicRow.setAttribute('aria-label', 'Filter feed by topic');
+
+  shell.append(header, tabs, status, feedTopicRow, bookControls, list);
   root.append(shell);
 
   function tabButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -324,6 +331,7 @@ export function mountFeedPage(root: HTMLElement): void {
     feedTab.dataset.active = String(tab === 'feed');
     bookTab.dataset.active = String(tab === 'book');
     bookControls.hidden = tab !== 'book';
+    feedTopicRow.hidden = tab !== 'feed';
     renderList();
   }
 
@@ -343,8 +351,33 @@ export function mountFeedPage(root: HTMLElement): void {
   function renderList(): void {
     list.replaceChildren();
     if (tab === 'feed') {
-      const visible = posts.filter((p) => !hidden.has(p.post.id));
-      if (visible.length === 0) list.append(el('p', 'feed-empty', 'Everything is hidden. Good — you stay in control.'));
+      feedTopicRow.replaceChildren();
+      const feedTopics = [...new Set(posts.flatMap((p) => p.post.topics))].sort();
+      for (const topic of ['all', ...feedTopics]) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'button button--quiet';
+        chip.textContent = topic === 'all' ? 'All topics' : `#${topic}`;
+        chip.dataset.active = String(feedTopic === topic);
+        chip.addEventListener('click', () => {
+          feedTopic = topic;
+          renderList();
+        });
+        feedTopicRow.append(chip);
+      }
+      let visible = posts.filter((p) => !hidden.has(p.post.id));
+      if (feedTopic !== 'all') visible = visible.filter((p) => p.post.topics.includes(feedTopic));
+      if (visible.length === 0) {
+        list.append(
+          el(
+            'p',
+            'feed-empty',
+            feedTopic !== 'all'
+              ? 'No posts in this topic yet. Try another topic.'
+              : 'Everything is hidden. Good — you stay in control.',
+          ),
+        );
+      }
       for (const item of visible) list.append(postCard(item));
     } else {
       const filterBar = el('div', 'feed-tabs');
@@ -386,8 +419,23 @@ export function mountFeedPage(root: HTMLElement): void {
         topicChips.append(chip);
       }
 
+      levelChips.replaceChildren();
+      for (const level of ['all', 'beginner', 'student', 'advanced']) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'button button--quiet';
+        chip.textContent = level === 'all' ? 'All levels' : levelLabel(level);
+        chip.dataset.active = String(bookLevel === level);
+        chip.addEventListener('click', () => {
+          bookLevel = level;
+          renderList();
+        });
+        levelChips.append(chip);
+      }
+
       let visible = bookFilter === 'saved' ? books.filter((b) => savedBooks.has(b.book.id)) : books;
       if (bookTopic !== 'all') visible = visible.filter((b) => b.book.topics.includes(bookTopic));
+      if (bookLevel !== 'all') visible = visible.filter((b) => b.book.level === bookLevel);
       if (bookQuery) {
         visible = visible.filter(
           (b) =>
@@ -400,7 +448,7 @@ export function mountFeedPage(root: HTMLElement): void {
           el(
             'p',
             'feed-empty',
-            bookQuery || bookTopic !== 'all'
+            bookQuery || bookTopic !== 'all' || bookLevel !== 'all'
               ? 'No books match that search. Try another word or topic.'
               : 'No saved books yet. Tap "Save book" on any book and it will wait for you here.',
           ),
@@ -430,6 +478,24 @@ export function mountFeedPage(root: HTMLElement): void {
       for (const reason of item.explanation.reasons) reasons.append(el('li', undefined, `✓ ${reason}`));
       card.append(reasons);
     }
+    // Transparent signal breakdown: exactly why this ranked here.
+    const bars = el('div', 'feed-signals');
+    for (const [label, value] of [
+      ['Relevance', item.signals.relevance],
+      ['Quality', item.signals.quality],
+      ['Learning', item.signals.learning_value],
+      ['Credibility', item.signals.credibility],
+    ] as const) {
+      const row = el('div', 'feed-signal-row');
+      const track = el('div', 'feed-signal-track');
+      const fill = el('div', 'feed-signal-fill');
+      fill.style.width = `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`;
+      track.append(fill);
+      row.append(el('span', 'feed-signal-label', `${label} ${Math.round(value * 100)}%`), track);
+      bars.append(row);
+    }
+    card.append(bars);
+
     for (const caution of item.explanation.cautions) {
       card.append(el('p', 'feed-caution', `⚠ ${caution}`));
     }
@@ -485,6 +551,7 @@ export function mountFeedPage(root: HTMLElement): void {
     );
     const chips = el('div', 'feed-chips');
     for (const topic of book.topics) chips.append(el('span', 'feed-chip', `#${topic}`));
+    chips.append(el('span', 'feed-chip feed-chip--level', levelLabel(book.level)));
     card.append(chips);
 
     const sourceRow = el('div', 'feed-sources');
@@ -553,6 +620,10 @@ export function mountFeedPage(root: HTMLElement): void {
 
   setTab('feed');
   void reload();
+}
+
+function levelLabel(level: string): string {
+  return level ? level.charAt(0).toUpperCase() + level.slice(1) : 'Student';
 }
 
 function credibilityChip(label: string): HTMLElement {
