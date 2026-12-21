@@ -1,12 +1,14 @@
 /**
- * Feed + Buku page (`?view=feed`).
+ * DomainZ learning home: Feed + Books.
  *
  * Ranking is done by the Rust engine (`GET /api/feed`, `GET /api/books`);
  * this page only renders what the engine returns — including its
  * explanations — and records explicit feedback (save/hide) locally for
  * now. When the backend is offline it falls back to a small built-in
  * demo dataset so the page still teaches the idea, clearly labelled.
- * All post/book text goes through `textContent`, never `innerHTML`.
+ * Books are real books from free foreign publishers (OpenStax, Caltech,
+ * Project Gutenberg) — never invented titles. All post/book text goes
+ * through `textContent`, never `innerHTML`.
  */
 
 export interface SourceItem {
@@ -132,13 +134,13 @@ function fallbackPost(
       title, body, topics, content_type: 'article',
       published_at_ms: Date.now() - 86_400_000,
       sources: Array.from({ length: sources }, (_, i) => ({
-        title: `Referensi ${i + 1}`, url: `https://example.org/ref-${i + 1}`,
+        title: `Reference ${i + 1}`, url: `https://example.org/ref-${i + 1}`,
       })),
     },
     score: 0.8, adjusted_score: 0.8,
     signals: signals({ relevance: 0.9, quality: 0.9, learning_value: 0.9, credibility: 0.85 }),
     explanation: {
-      reasons: ['Contoh offline: konten relevan, jelas, dan ada sumbernya'],
+      reasons: ['Offline example: relevant, clear content with sources'],
       cautions: [], credibility_label: 'high', cold_start: false,
     },
   };
@@ -148,38 +150,52 @@ function fallbackPost(
  *  relevant & useful first, viral-but-shallow last. */
 export function fallbackFeed(): RankedPostItem[] {
   return [
-    fallbackPost('relevant-quiet-rust', 'Budi', 'Ownership di Rust tanpa pusing',
-      'Pola ownership yang benar, dengan contoh kecil yang bisa langsung dipraktikkan.', ['rust'], 2),
-    fallbackPost('old-evergreen', 'Sari', 'Cara membaca paper riset dengan cepat',
-      'Panduan klasik yang tetap berguna bertahun-tahun setelah diterbitkan.', ['study'], 3),
-    fallbackPost('new-creator-gem', 'Dewi (baru)', 'Fotosintesis dengan analogi dapur',
-      'Penulis baru, penjelasan jernih, dan sumber yang bisa dicek.', ['biology'], 2),
-    fallbackPost('viral-shallow', 'Viral Vibes', 'KAMU WAJIB TAU!!!',
-      'Judul heboh, isi tipis, tanpa sumber. Banyak suka ≠ banyak manfaat.', ['rust'], 0),
+    fallbackPost('relevant-quiet', 'Maya Chen', 'How memory actually works: spaced repetition, explained',
+      'Why forgetting follows a curve — and the simple review schedule that beats it.', ['psychology'], 2),
+    fallbackPost('old-evergreen', 'Prof. Daniel Reyes', 'A classic guide to reading scientific papers quickly',
+      'A years-old method that still teaches you to extract the claim, evidence, and limits fast.', ['study'], 3),
+    fallbackPost('new-creator-gem', 'Ana Luz (new)', 'Photosynthesis explained with a kitchen analogy',
+      'A new creator with a clear explanation and sources you can check.', ['biology'], 2),
+    fallbackPost('viral-shallow', 'Viral Vibes', 'SHOCKING!!! This ONE trick doctors hate?!',
+      'Loud headline, thin content, zero sources. Many likes ≠ much value.', ['psychology'], 0),
   ].map((item, i) => ({
     ...item,
     score: 0.85 - i * 0.15,
     adjusted_score: 0.85 - i * 0.15,
     explanation: i === 3
-      ? { ...item.explanation, reasons: [], cautions: ['Contoh offline: klaim tanpa sumber — cek sendiri'], credibility_label: 'low' }
+      ? { ...item.explanation, reasons: [], cautions: ['Offline example: claims without sources — check them yourself'], credibility_label: 'low' }
       : item.explanation,
   }));
 }
 
 export function fallbackBooks(): RankedBookItem[] {
-  const make = (id: string, title: string, authorName: string, description: string, topics: string[], chapters: number): RankedBookItem => ({
+  const make = (
+    id: string, title: string, authorName: string, description: string,
+    topics: string[], chapters: number, sourceTitle: string, sourceUrl: string,
+  ): RankedBookItem => ({
     book: {
       id, title, author: { id, name: authorName, is_new_creator: false },
-      description, topics, chapters, sources: [{ title: 'Referensi', url: 'https://example.org' }],
+      description, topics, chapters, sources: [{ title: sourceTitle, url: sourceUrl }],
       published_at_ms: Date.now() - 86_400_000 * 30,
     },
     score: 0.85,
     signals: signals({ relevance: 0.9, quality: 0.9, learning_value: 0.95, credibility: 0.85 }),
-    explanation: { reasons: ['Nilai belajar tinggi', 'Ada sumber yang bisa dicek'], cautions: [], credibility_label: 'high', cold_start: false },
+    explanation: { reasons: ['High learning value', 'Free from the publisher — verifiable source attached'], cautions: [], credibility_label: 'high', cold_start: false },
   });
+  // Real books, free from their publishers. No invented titles.
   return [
-    make('book-rust', 'Belajar Rust dari Nol', 'Budi', 'Bab per bab dari nol sampai bisa membangun aplikasi kecil.', ['rust'], 24),
-    make('book-study', 'Cara Belajar yang Melekat', 'Sari', 'Teknik belajar yang terbukti, ditulis sederhana.', ['study'], 12),
+    make('book-psychology-2e', 'Psychology 2e', 'OpenStax (Rice University)',
+      'The free introductory psychology textbook used by colleges worldwide — brain, memory, learning, and behavior.',
+      ['psychology'], 14, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/psychology-2e'),
+    make('book-anatomy', 'Anatomy and Physiology', 'OpenStax (Rice University)',
+      'Free textbook covering the human body systems, from cells to organs.',
+      ['biology'], 28, 'OpenStax — free web & PDF', 'https://openstax.org/details/books/anatomy-and-physiology'),
+    make('book-feynman', 'The Feynman Lectures on Physics', 'California Institute of Technology',
+      'Richard Feynman’s legendary lectures, published free online by Caltech.',
+      ['science'], 52, 'Caltech — read free online', 'https://www.feynmanlectures.caltech.edu/'),
+    make('book-pride', 'Pride and Prejudice', 'Jane Austen (Project Gutenberg)',
+      'The classic novel, free in the public domain from Project Gutenberg.',
+      ['literature'], 61, 'Project Gutenberg — free ebook', 'https://www.gutenberg.org/ebooks/1342'),
   ];
 }
 
@@ -229,18 +245,18 @@ export function mountFeedPage(root: HTMLElement): void {
   const header = el('header', 'feed-header');
   const back = document.createElement('a');
   back.className = 'feed-back';
-  back.textContent = '← Ke Editor Kode';
-  back.href = '?view=editor';
+  back.textContent = 'DomainZ';
+  back.href = './';
   const titleWrap = el('div');
   titleWrap.append(
-    el('h1', 'feed-title', 'Feed & Buku'),
-    el('p', 'feed-subtitle', 'Materi dipilih sesuai level dan minatmu. Informasi berguna > belajar > penemuan sehat — suka yang viral tidak membuat konten jadi berkualitas.'),
+    el('h1', 'feed-title', 'Learn something useful today'),
+    el('p', 'feed-subtitle', 'Material matched to your level and interests. Useful information > real learning > healthy discovery — viral likes never make content good.'),
   );
-  const profileLabel = el('label', 'feed-profile-label', 'Level saya: ');
+  const profileLabel = el('label', 'feed-profile-label', 'My level: ');
   const profileSelect = document.createElement('select');
   profileSelect.className = 'feed-profile-select';
-  profileSelect.setAttribute('aria-label', 'Jenis pembaca');
-  for (const [value, label] of [['cold', 'Pemula (baru mulai)'], ['student', 'Pelajar'], ['researcher', 'Lanjutan (peneliti)']] as Array<[ProfileName, string]>) {
+  profileSelect.setAttribute('aria-label', 'Reader level');
+  for (const [value, label] of [['cold', 'Beginner (just starting)'], ['student', 'Student'], ['researcher', 'Advanced']] as Array<[ProfileName, string]>) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = label;
@@ -253,10 +269,10 @@ export function mountFeedPage(root: HTMLElement): void {
   const tabs = el('div', 'feed-tabs');
   tabs.setAttribute('role', 'tablist');
   const feedTab = tabButton('Feed', () => setTab('feed'));
-  const bookTab = tabButton('Buku', () => setTab('book'));
+  const bookTab = tabButton('Books', () => setTab('book'));
   tabs.append(feedTab, bookTab);
 
-  const status = el('p', 'feed-status', 'Memuat…');
+  const status = el('p', 'feed-status', 'Loading…');
   const list = el('section', 'feed-list');
   shell.append(header, tabs, status, list);
   root.append(shell);
@@ -279,11 +295,11 @@ export function mountFeedPage(root: HTMLElement): void {
   }
 
   async function reload(): Promise<void> {
-    status.textContent = 'Memuat…';
+    status.textContent = 'Loading…';
     [posts, books] = await Promise.all([fetchFeed(profile), fetchBooks(profile)]);
     status.textContent = posts.length === 0
-      ? 'Belum ada konten.'
-      : `${posts.length} konten diurutkan mesin Rust berdasarkan relevansi, kualitas, dan nilai belajar — bukan jumlah suka.`;
+      ? 'No content yet.'
+      : `${posts.length} items ranked by the Rust engine for relevance, quality, and learning value — not likes.`;
     renderList();
   }
 
@@ -291,7 +307,7 @@ export function mountFeedPage(root: HTMLElement): void {
     list.replaceChildren();
     if (tab === 'feed') {
       const visible = posts.filter((p) => !hidden.has(p.post.id));
-      if (visible.length === 0) list.append(el('p', 'feed-empty', 'Semua konten disembunyikan. Bagus — kamu yang pegang kendali.'));
+      if (visible.length === 0) list.append(el('p', 'feed-empty', 'Everything is hidden. Good — you stay in control.'));
       for (const item of visible) list.append(postCard(item));
     } else {
       for (const item of books) list.append(bookCard(item));
@@ -329,7 +345,7 @@ export function mountFeedPage(root: HTMLElement): void {
       link.href = source.url;
       link.target = '_blank';
       link.rel = 'noreferrer noopener';
-      link.textContent = `Sumber: ${source.title}`;
+      link.textContent = `Source: ${source.title}`;
       sourceRow.append(link);
     }
     if (sourceRow.childNodes.length > 0) card.append(sourceRow);
@@ -339,7 +355,7 @@ export function mountFeedPage(root: HTMLElement): void {
     saveButton.type = 'button';
     saveButton.className = 'button button--quiet';
     const refreshSave = (): void => {
-      saveButton.textContent = saved.has(post.id) ? '★ Tersimpan' : 'Simpan';
+      saveButton.textContent = saved.has(post.id) ? '★ Saved' : 'Save';
     };
     refreshSave();
     saveButton.addEventListener('click', () => {
@@ -350,13 +366,13 @@ export function mountFeedPage(root: HTMLElement): void {
     const hideButton = document.createElement('button');
     hideButton.type = 'button';
     hideButton.className = 'button button--quiet';
-    hideButton.textContent = 'Tidak tertarik';
+    hideButton.textContent = 'Not interested';
     hideButton.addEventListener('click', () => {
       hidden.add(post.id);
       writeList(HIDDEN_KEY, [...hidden]);
       renderList();
     });
-    const score = el('span', 'feed-score', `Skor informasi ${Math.round(item.score * 100)}%`);
+    const score = el('span', 'feed-score', `Information score ${Math.round(item.score * 100)}%`);
     actions.append(score, saveButton, hideButton);
     card.append(actions);
     return card;
@@ -369,21 +385,33 @@ export function mountFeedPage(root: HTMLElement): void {
     card.append(
       el('h2', 'feed-card-title', book.title),
       el('p', 'feed-card-body', book.description),
-      el('p', 'feed-meta', `${book.author.name} • ${book.chapters} bab • Nilai belajar ${Math.round(item.signals.learning_value * 100)}%`),
+      el('p', 'feed-meta', `${book.author.name} • ${book.chapters} chapters • Learning value ${Math.round(item.signals.learning_value * 100)}%`),
     );
     const chips = el('div', 'feed-chips');
     for (const topic of book.topics) chips.append(el('span', 'feed-chip', `#${topic}`));
     card.append(chips);
 
+    const sourceRow = el('div', 'feed-sources');
+    for (const source of book.sources) {
+      if (!source.url.startsWith('https://')) continue;
+      const link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noreferrer noopener';
+      link.textContent = `Read free at publisher: ${source.title}`;
+      sourceRow.append(link);
+    }
+    if (sourceRow.childNodes.length > 0) card.append(sourceRow);
+
     const barOuter = el('div', 'feed-progress');
     const bar = el('div', 'feed-progress-bar');
     bar.style.width = `${Math.round(percent * 100)}%`;
     barOuter.append(bar);
-    const label = el('span', 'feed-meta', `Progres baca: ${Math.round(percent * 100)}%`);
+    const label = el('span', 'feed-meta', `Reading progress: ${Math.round(percent * 100)}%`);
     const readButton = document.createElement('button');
     readButton.type = 'button';
     readButton.className = 'button button--primary';
-    readButton.textContent = percent >= 1 ? 'Selesai dibaca ✓' : 'Baca bab berikutnya (+10%)';
+    readButton.textContent = percent >= 1 ? 'Finished ✓' : 'Continue reading (+10%)';
     readButton.disabled = percent >= 1;
     readButton.addEventListener('click', () => {
       progress[book.id] = Math.min(1, (progress[book.id] ?? 0) + 0.1);
@@ -406,13 +434,13 @@ export function mountFeedPage(root: HTMLElement): void {
 }
 
 function credibilityChip(label: string): HTMLElement {
-  const text = label === 'high' ? 'Sumber: kuat' : label === 'low' ? 'Sumber: lemah' : 'Sumber: sedang';
+  const text = label === 'high' ? 'Sources: strong' : label === 'low' ? 'Sources: weak' : 'Sources: medium';
   return el('span', `feed-chip feed-chip--${label}`, text);
 }
 
 function formatDate(ms: number): string {
   try {
-    return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ms));
+    return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ms));
   } catch {
     return '';
   }

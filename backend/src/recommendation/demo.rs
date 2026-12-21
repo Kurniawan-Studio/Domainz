@@ -2,6 +2,9 @@
 //! relevant-but-quiet, viral-but-shallow, old-but-evergreen, repeated
 //! author, new creator, unsupported claims, and a cold-start reader.
 //! Used by the API demo endpoints and by the evaluation tests.
+//!
+//! Books are real books that are free from their publishers (OpenStax,
+//! Caltech, Project Gutenberg) — never invented titles.
 
 use std::collections::BTreeMap;
 
@@ -39,13 +42,11 @@ fn quality(
     }
 }
 
-fn sources(n: usize) -> Vec<SourceRef> {
-    (0..n)
-        .map(|i| SourceRef {
-            title: format!("Reference {}", i + 1),
-            url: format!("https://example.org/ref-{}", i + 1),
-        })
-        .collect()
+fn src(title: &str, url: &str) -> SourceRef {
+    SourceRef {
+        title: title.to_string(),
+        url: url.to_string(),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -57,7 +58,7 @@ fn post(
     content_type: ContentType,
     days_ago: i64,
     now_ms: i64,
-    source_count: usize,
+    sources: Vec<SourceRef>,
     quality: QualitySignals,
     penalties: PenaltySignals,
     like_count: u64,
@@ -70,7 +71,7 @@ fn post(
         topics: topics.iter().map(|t| t.to_string()).collect(),
         content_type,
         published_at_ms: now_ms - days_ago * DAY_MS,
-        sources: sources(source_count),
+        sources,
         quality,
         penalties,
         like_count,
@@ -83,14 +84,23 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
     vec![
         // Highly relevant, almost no likes. Must beat the viral post.
         post(
-            "relevant-quiet-rust",
-            author("budi", "Budi", false),
-            "Ownership di Rust tanpa pusing: pola yang benar",
-            &["rust"],
+            "relevant-quiet",
+            author("maya", "Maya Chen", false),
+            "How memory actually works: spaced repetition, explained with examples",
+            &["psychology"],
             ContentType::Tutorial,
             2,
             now_ms,
-            2,
+            vec![
+                src(
+                    "OpenStax Psychology 2e — Memory",
+                    "https://openstax.org/details/books/psychology-2e",
+                ),
+                src(
+                    "Smithsonian: how memories form",
+                    "https://www.smithsonianmag.com/science-nature/how-memories-form-180971881/",
+                ),
+            ],
             quality(0.9, 0.9, 0.9, 0.9, 0.85, 0.9, 0.8),
             PenaltySignals::default(),
             3,
@@ -99,12 +109,12 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "viral-shallow",
             author("viral", "Viral Vibes", false),
-            "KAMU WAJIB TAU!!! Rahasia yang disembunyikan semua orang?!",
-            &["rust"],
+            "SHOCKING!!! This ONE trick doctors hate — you won't believe #7?!",
+            &["psychology"],
             ContentType::Discussion,
             1,
             now_ms,
-            0,
+            vec![],
             quality(0.3, 0.4, 0.25, 0.15, 0.2, 0.1, 0.2),
             PenaltySignals {
                 engagement_bait: 0.85,
@@ -117,13 +127,22 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         // Old but evergreen and genuinely useful.
         post(
             "old-evergreen",
-            author("sari", "Sari", false),
-            "Panduan klasik: cara membaca paper riset dengan cepat",
+            author("reyes", "Prof. Daniel Reyes", false),
+            "A classic guide to reading scientific papers quickly",
             &["study"],
             ContentType::Tutorial,
             400,
             now_ms,
-            3,
+            vec![
+                src(
+                    "OpenStax — study strategies",
+                    "https://openstax.org/details/books/psychology-2e",
+                ),
+                src(
+                    "Nature: how to read a paper",
+                    "https://www.nature.com/articles/d41586-018-07672-7",
+                ),
+            ],
             quality(0.95, 0.9, 0.95, 0.95, 0.9, 0.95, 0.9),
             PenaltySignals::default(),
             50,
@@ -132,12 +151,15 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "repeat-1",
             author("tono", "Tono", false),
-            "Tips Rust #1: naming yang rapi",
-            &["rust"],
+            "Study tip #1: test yourself instead of re-reading",
+            &["psychology"],
             ContentType::Note,
             3,
             now_ms,
-            1,
+            vec![src(
+                "OpenStax Psychology 2e",
+                "https://openstax.org/details/books/psychology-2e",
+            )],
             quality(0.75, 0.8, 0.7, 0.6, 0.6, 0.6, 0.5),
             PenaltySignals::default(),
             20,
@@ -145,12 +167,15 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "repeat-2",
             author("tono", "Tono", false),
-            "Tips Rust #2: error handling",
-            &["rust"],
+            "Study tip #2: space your reviews over days",
+            &["psychology"],
             ContentType::Note,
             2,
             now_ms,
-            1,
+            vec![src(
+                "OpenStax Psychology 2e",
+                "https://openstax.org/details/books/psychology-2e",
+            )],
             quality(0.75, 0.8, 0.7, 0.6, 0.6, 0.6, 0.5),
             PenaltySignals::default(),
             25,
@@ -158,12 +183,15 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "repeat-3",
             author("tono", "Tono", false),
-            "Tips Rust #3: testing kecil-kecilan",
-            &["rust"],
+            "Study tip #3: explain it back in your own words",
+            &["psychology"],
             ContentType::Note,
             1,
             now_ms,
-            1,
+            vec![src(
+                "OpenStax Psychology 2e",
+                "https://openstax.org/details/books/psychology-2e",
+            )],
             quality(0.75, 0.8, 0.7, 0.6, 0.6, 0.6, 0.5),
             PenaltySignals::default(),
             30,
@@ -171,13 +199,22 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         // New creator with valuable, sourced work.
         post(
             "new-creator-gem",
-            author("dewi", "Dewi (baru)", true),
-            "Fotosintesis dijelaskan dengan analogi dapur",
+            author("ana", "Ana Luz", true),
+            "Photosynthesis explained with a kitchen analogy",
             &["biology"],
             ContentType::Article,
             1,
             now_ms,
-            2,
+            vec![
+                src(
+                    "OpenStax Biology 2e",
+                    "https://openstax.org/details/books/biology-2e",
+                ),
+                src(
+                    "Khan Academy: photosynthesis",
+                    "https://www.khanacademy.org/science/biology/photosynthesis-in-plants",
+                ),
+            ],
             quality(0.85, 0.9, 0.8, 0.85, 0.8, 0.85, 0.7),
             PenaltySignals::default(),
             0,
@@ -185,13 +222,13 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         // Factual claims with no sources at all.
         post(
             "unsupported-claims",
-            author("klaim", "Klaim Cepat", false),
-            "Kopi menghilangkan semua racun dalam 1 jam, kata penelitian",
+            author("klaim", "Fast Claims", false),
+            "Coffee removes all toxins from your body in 1 hour, study finds",
             &["biology"],
             ContentType::Article,
             1,
             now_ms,
-            0,
+            vec![],
             quality(0.5, 0.6, 0.5, 0.4, 0.15, 0.1, 0.3),
             PenaltySignals {
                 unsupported_claims: 0.9,
@@ -203,12 +240,21 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "science-diverse",
             author("rina", "Rina", false),
-            "Kenapa langit terlihat biru, versi 5 menit",
+            "Why the sky is blue, in 5 minutes",
             &["science"],
             ContentType::Article,
             4,
             now_ms,
-            2,
+            vec![
+                src(
+                    "The Feynman Lectures — light & color",
+                    "https://www.feynmanlectures.caltech.edu/",
+                ),
+                src(
+                    "Met Office: why is the sky blue?",
+                    "https://www.metoffice.gov.uk/weather/learn-about-weather/atmosphere/why-is-the-sky-blue",
+                ),
+            ],
             quality(0.8, 0.85, 0.8, 0.75, 0.75, 0.8, 0.7),
             PenaltySignals::default(),
             40,
@@ -217,12 +263,12 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
         post(
             "spam-post",
             author("spammy", "PromoMan", false),
-            "BELI SEKARANG diskon 99% klik di sini",
-            &["rust"],
+            "BUY NOW 99% OFF click here!!!",
+            &["psychology"],
             ContentType::Note,
             0,
             now_ms,
-            0,
+            vec![],
             quality(0.1, 0.2, 0.1, 0.05, 0.05, 0.05, 0.0),
             PenaltySignals {
                 spam: 0.98,
@@ -234,61 +280,92 @@ pub fn demo_posts(now_ms: i64) -> Vec<Post> {
     ]
 }
 
+/// Real books that are free from their publishers. Author = publisher or
+/// rights holder; the source link is the publisher's own page.
 pub fn demo_books(now_ms: i64) -> Vec<Book> {
+    #[allow(clippy::too_many_arguments)]
     let make = |id: &str,
                 title: &str,
                 author: Author,
+                description: &str,
                 topics: &[&str],
                 chapters: u32,
-                source_count: usize,
+                source: SourceRef,
                 quality: QualitySignals,
                 days_ago: i64| Book {
         id: id.to_string(),
         title: title.to_string(),
         author,
-        description: format!("{title} — buku belajar terstruktur bab per bab."),
+        description: description.to_string(),
         topics: topics.iter().map(|t| t.to_string()).collect(),
         chapters,
-        sources: sources(source_count),
+        sources: vec![source],
         quality,
         penalties: PenaltySignals::default(),
         published_at_ms: now_ms - days_ago * DAY_MS,
     };
     vec![
         make(
-            "book-rust",
-            "Belajar Rust dari Nol",
-            author("budi", "Budi", false),
-            &["rust"],
-            24,
-            3,
+            "book-psychology-2e",
+            "Psychology 2e",
+            author("openstax", "OpenStax (Rice University)", false),
+            "The free introductory psychology textbook used by colleges worldwide — brain, memory, learning, and behavior. Free web and PDF editions from the publisher.",
+            &["psychology"],
+            14,
+            src(
+                "OpenStax — free web & PDF",
+                "https://openstax.org/details/books/psychology-2e",
+            ),
             quality(0.95, 0.9, 0.95, 0.95, 0.9, 0.95, 0.9),
             180,
         ),
         make(
-            "book-study",
-            "Cara Belajar yang Melekat",
-            author("sari", "Sari", false),
-            &["study"],
-            12,
-            2,
-            quality(0.85, 0.9, 0.9, 0.9, 0.8, 0.85, 0.8),
-            90,
+            "book-anatomy",
+            "Anatomy and Physiology",
+            author("openstax", "OpenStax (Rice University)", false),
+            "Free textbook covering the human body systems, from cells to organs. Free web and PDF editions from the publisher.",
+            &["biology"],
+            28,
+            src(
+                "OpenStax — free web & PDF",
+                "https://openstax.org/details/books/anatomy-and-physiology",
+            ),
+            quality(0.9, 0.85, 0.9, 0.9, 0.85, 0.9, 0.85),
+            365,
         ),
         make(
-            "book-science",
-            "Sains Sehari-hari",
-            author("rina", "Rina", false),
+            "book-feynman",
+            "The Feynman Lectures on Physics",
+            author("caltech", "California Institute of Technology", false),
+            "Richard Feynman's legendary introductory physics lectures, published free online by Caltech.",
             &["science"],
-            18,
-            2,
-            quality(0.8, 0.85, 0.85, 0.8, 0.75, 0.8, 0.75),
-            365,
+            52,
+            src(
+                "Caltech — read free online",
+                "https://www.feynmanlectures.caltech.edu/",
+            ),
+            quality(0.95, 0.85, 0.8, 0.9, 0.9, 0.95, 0.8),
+            3650,
+        ),
+        make(
+            "book-pride",
+            "Pride and Prejudice",
+            author("gutenberg", "Jane Austen — Project Gutenberg", false),
+            "Jane Austen's classic novel, free in the public domain from Project Gutenberg.",
+            &["literature"],
+            61,
+            src(
+                "Project Gutenberg — free ebook",
+                "https://www.gutenberg.org/ebooks/1342",
+            ),
+            quality(0.85, 0.8, 0.75, 0.7, 0.8, 0.9, 0.9),
+            7300,
         ),
     ]
 }
 
-/// Demo reader profiles by name: `student` (default), `cold`, `researcher`.
+/// Demo reader profiles by name: `student` (default), `cold` (beginner),
+/// `researcher` (advanced).
 pub fn demo_profile(name: &str) -> UserProfile {
     let mut topic_weights = BTreeMap::new();
     match name {
@@ -296,13 +373,13 @@ pub fn demo_profile(name: &str) -> UserProfile {
         "researcher" => {
             topic_weights.insert("science".to_string(), 0.9);
             topic_weights.insert("biology".to_string(), 0.7);
-            topic_weights.insert("study".to_string(), 0.5);
+            topic_weights.insert("psychology".to_string(), 0.5);
         }
         _ => {
-            topic_weights.insert("rust".to_string(), 0.9);
+            topic_weights.insert("psychology".to_string(), 0.9);
             topic_weights.insert("study".to_string(), 0.7);
+            topic_weights.insert("biology".to_string(), 0.5);
             topic_weights.insert("science".to_string(), 0.5);
-            topic_weights.insert("biology".to_string(), 0.4);
         }
     }
     UserProfile {

@@ -30,7 +30,7 @@ fn position(ranked: &[RankedPost], id: &str) -> Option<usize> {
 #[test]
 fn relevant_quiet_post_beats_viral_shallow_post() {
     let ranked = rank(&demo_profile("student"), &demo_posts(NOW));
-    let relevant = position(&ranked, "relevant-quiet-rust").expect("relevant post shown");
+    let relevant = position(&ranked, "relevant-quiet").expect("relevant post shown");
     let viral = position(&ranked, "viral-shallow").expect("viral post shown");
     assert!(
         relevant < viral,
@@ -130,7 +130,7 @@ fn cold_start_user_still_gets_a_quality_feed() {
     assert!(!ranked.is_empty());
     // Neutral relevance: quality/learning decide, viral still loses.
     assert_eq!(ranked[0].signals.relevance, 0.5);
-    let relevant = position(&ranked, "relevant-quiet-rust").unwrap();
+    let relevant = position(&ranked, "relevant-quiet").unwrap();
     let viral = position(&ranked, "viral-shallow").unwrap();
     assert!(relevant < viral);
     assert!(ranked.iter().all(|r| r.explanation.cold_start));
@@ -154,10 +154,10 @@ fn ranking_is_deterministic_and_input_order_independent() {
 #[test]
 fn hidden_and_not_interested_items_are_excluded() {
     let mut profile = demo_profile("student");
-    profile.hidden_post_ids.push("relevant-quiet-rust".into());
+    profile.hidden_post_ids.push("relevant-quiet".into());
     profile.not_interested_topics.push("biology".into());
     let ranked = rank(&profile, &demo_posts(NOW));
-    assert!(position(&ranked, "relevant-quiet-rust").is_none());
+    assert!(position(&ranked, "relevant-quiet").is_none());
     assert!(position(&ranked, "new-creator-gem").is_none());
     assert!(position(&ranked, "unsupported-claims").is_none());
 }
@@ -242,7 +242,7 @@ fn books_rank_by_learning_not_age() {
     let books = engine
         .rank_books(&demo_profile("student"), &demo_books(NOW), NOW, 10)
         .unwrap();
-    assert_eq!(books[0].book.id, "book-rust");
+    assert_eq!(books[0].book.id, "book-psychology-2e");
     assert!(books.iter().all(|b| b.score > 0.0));
 }
 

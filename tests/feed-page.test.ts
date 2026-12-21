@@ -86,9 +86,9 @@ describe('feed page', () => {
     await tick();
 
     const text = root.textContent ?? '';
-    expect(text).toContain('Ownership di Rust tanpa pusing');
-    expect(text.indexOf('Ownership di Rust tanpa pusing')).toBeLessThan(
-      text.indexOf('KAMU WAJIB TAU'),
+    expect(text).toContain('How memory actually works');
+    expect(text.indexOf('How memory actually works')).toBeLessThan(
+      text.indexOf('SHOCKING!!!'),
     );
   });
 
@@ -100,15 +100,15 @@ describe('feed page', () => {
     await tick();
     await tick();
 
-    const hide = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Tidak tertarik');
+    const hide = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Not interested');
     expect(hide).toBeTruthy();
     hide?.dispatchEvent(new Event('click', { bubbles: true }));
-    expect(root.textContent ?? '').not.toContain('Ownership di Rust tanpa pusing');
+    expect(root.textContent ?? '').not.toContain('How memory actually works');
   });
 
   it('fallback feed keeps the viral-shallow post last', () => {
     const items = fallbackFeed();
     expect(items[items.length - 1]?.post.id).toBe('viral-shallow');
-    expect(items[0]?.post.id).toBe('relevant-quiet-rust');
+    expect(items[0]?.post.id).toBe('relevant-quiet');
   });
 });
