@@ -76,6 +76,7 @@ type Tab = 'feed' | 'book';
 const SAVED_KEY = 'domain.feed.saved';
 const HIDDEN_KEY = 'domain.feed.hidden';
 const PROGRESS_KEY = 'domain.books.progress';
+const BOOK_SAVED_KEY = 'domain.books.saved';
 const TIMEOUT_MS = 4_000;
 
 export async function fetchFeed(profile: ProfileName): Promise<RankedPostItem[]> {
@@ -91,7 +92,7 @@ export async function fetchFeed(profile: ProfileName): Promise<RankedPostItem[]>
 
 export async function fetchBooks(profile: ProfileName): Promise<RankedBookItem[]> {
   try {
-    const data = await fetchJson(`/api/books?profile=${profile}&limit=20`);
+    const data = await fetchJson(`/api/books?profile=${profile}&limit=100`);
     const items = (data as { items?: RankedBookItem[] }).items;
     if (Array.isArray(items) && items.length > 0) return items;
     throw new Error('empty books');
@@ -238,6 +239,8 @@ export function mountFeedPage(root: HTMLElement): void {
   let posts: RankedPostItem[] = [];
   let books: RankedBookItem[] = [];
   let saved = new Set(readList(SAVED_KEY));
+  let savedBooks = new Set(readList(BOOK_SAVED_KEY));
+  let bookFilter: 'all' | 'saved' = 'all';
   const hidden = new Set(readList(HIDDEN_KEY));
   const progress = readProgress();
 
@@ -310,7 +313,34 @@ export function mountFeedPage(root: HTMLElement): void {
       if (visible.length === 0) list.append(el('p', 'feed-empty', 'Everything is hidden. Good — you stay in control.'));
       for (const item of visible) list.append(postCard(item));
     } else {
-      for (const item of books) list.append(bookCard(item));
+      const filterBar = el('div', 'feed-tabs');
+      const allButton = document.createElement('button');
+      allButton.type = 'button';
+      allButton.className = 'button button--quiet';
+      allButton.textContent = `All books (${books.length})`;
+      allButton.dataset.active = String(bookFilter === 'all');
+      allButton.addEventListener('click', () => {
+        bookFilter = 'all';
+        renderList();
+      });
+      const savedButton = document.createElement('button');
+      savedButton.type = 'button';
+      savedButton.className = 'button button--quiet';
+      savedButton.textContent = `★ Saved (${savedBooks.size})`;
+      savedButton.dataset.active = String(bookFilter === 'saved');
+      savedButton.addEventListener('click', () => {
+        bookFilter = 'saved';
+        renderList();
+      });
+      filterBar.append(allButton, savedButton);
+      list.append(filterBar);
+
+      const visible =
+        bookFilter === 'saved' ? books.filter((b) => savedBooks.has(b.book.id)) : books;
+      if (visible.length === 0) {
+        list.append(el('p', 'feed-empty', 'No saved books yet. Tap "Save book" on any book and it will wait for you here.'));
+      }
+      for (const item of visible) list.append(bookCard(item));
     }
   }
 
@@ -420,7 +450,33 @@ export function mountFeedPage(root: HTMLElement): void {
       } catch { /* ignore */ }
       renderList();
     });
-    card.append(barOuter, label, readButton);
+    const actions = el('div', 'feed-actions');
+    const publisherSource = book.sources.find((s) => s.url.startsWith('https://'));
+    if (publisherSource) {
+      const readLink = document.createElement('a');
+      readLink.href = publisherSource.url;
+      readLink.target = '_blank';
+      readLink.rel = 'noreferrer noopener';
+      readLink.className = 'button button--primary feed-read-link';
+      readLink.textContent = 'Read free ↗';
+      actions.append(readLink);
+    }
+    const saveBookButton = document.createElement('button');
+    saveBookButton.type = 'button';
+    saveBookButton.className = 'button button--quiet';
+    const refreshSaveBook = (): void => {
+      saveBookButton.textContent = savedBooks.has(book.id) ? '★ Saved' : 'Save book';
+    };
+    refreshSaveBook();
+    saveBookButton.addEventListener('click', () => {
+      if (savedBooks.has(book.id)) savedBooks.delete(book.id);
+      else savedBooks.add(book.id);
+      writeList(BOOK_SAVED_KEY, [...savedBooks]);
+      if (bookFilter === 'saved') renderList();
+      else refreshSaveBook();
+    });
+    actions.append(saveBookButton, readButton);
+    card.append(barOuter, label, actions);
     return card;
   }
 

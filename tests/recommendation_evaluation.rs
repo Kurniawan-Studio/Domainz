@@ -278,3 +278,25 @@ fn ranking_is_fast_on_a_large_candidate_set() {
     assert_eq!(ranked.len(), 20);
     assert!(elapsed.as_secs() < 5, "ranking 1000 posts took {elapsed:?}");
 }
+
+#[test]
+fn library_has_more_than_fifty_real_readable_books() {
+    let books = demo_books(NOW);
+    assert!(
+        books.len() > 50,
+        "library should have 50+ books, got {}",
+        books.len()
+    );
+
+    let mut ids = std::collections::BTreeSet::new();
+    for book in &books {
+        assert!(ids.insert(&book.id), "duplicate book id {}", book.id);
+        assert!(!book.topics.is_empty(), "{} has no topic", book.id);
+        assert!(
+            book.sources.iter().any(|s| s.url.starts_with("https://")),
+            "{} has no readable publisher link",
+            book.id
+        );
+        book.validate().expect("every library book must validate");
+    }
+}

@@ -106,6 +106,49 @@ describe('feed page', () => {
     expect(root.textContent ?? '').not.toContain('How memory actually works');
   });
 
+  it('save book persists and the Saved filter shows only saved books', async () => {
+    const book = (id: string, title: string) => ({
+      book: {
+        id, title,
+        author: { id: 'openstax', name: 'OpenStax (Rice University)', is_new_creator: false },
+        description: 'Free textbook.', topics: ['psychology'], chapters: 14,
+        sources: [{ title: 'OpenStax', url: 'https://openstax.org/details/books/psychology-2e' }],
+        published_at_ms: Date.UTC(2026, 0, 1),
+      },
+      score: 0.9,
+      signals: { relevance: 0.9, quality: 0.9, freshness: 0.5, learning_value: 0.95, credibility: 0.9, feedback: 0.5, penalty: 0 },
+      explanation: { reasons: [], cautions: [], credibility_label: 'high', cold_start: false },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('/api/books')
+          ? new Response(JSON.stringify({ items: [book('b1', 'Psychology 2e'), book('b2', 'Biology 2e')] }), { status: 200 })
+          : new Response(JSON.stringify({ items: [] }), { status: 200 }),
+      ),
+    );
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountFeedPage(root);
+    await tick();
+    await tick();
+
+    const booksTab = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Books');
+    booksTab?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(root.textContent ?? '').toContain('Psychology 2e');
+
+    const save = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Save book');
+    expect(save).toBeTruthy();
+    save?.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const savedFilter = [...root.querySelectorAll('button')].find((b) => b.textContent?.startsWith('★ Saved'));
+    savedFilter?.dispatchEvent(new Event('click', { bubbles: true }));
+    const text = root.textContent ?? '';
+    expect(text).toContain('Psychology 2e');
+    expect(text).not.toContain('Biology 2e');
+    expect(text).toContain('Read free');
+  });
+
   it('fallback feed keeps the viral-shallow post last', () => {
     const items = fallbackFeed();
     expect(items[items.length - 1]?.post.id).toBe('viral-shallow');
