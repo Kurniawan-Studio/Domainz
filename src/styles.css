@@ -138,7 +138,10 @@ body,
 body {
   min-width: 320px;
   min-height: 100dvh;
-  overflow: hidden;
+  /* DomainZ is a normal scrolling page now (the editor's locked
+     100dvh shell that needed overflow:hidden is gone). Only guard
+     against horizontal overflow. */
+  overflow-x: hidden;
   background: var(--app-bg);
 }
 

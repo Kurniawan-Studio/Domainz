@@ -330,8 +330,8 @@ fn non_web_source_urls_are_rejected() {
 fn library_has_more_than_fifty_real_readable_books() {
     let books = demo_books(NOW);
     assert!(
-        books.len() > 150,
-        "library should have 150+ books, got {}",
+        books.len() > 500,
+        "library should have 500+ books, got {}",
         books.len()
     );
 

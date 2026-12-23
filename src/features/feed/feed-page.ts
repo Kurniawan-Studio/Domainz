@@ -97,7 +97,7 @@ export async function fetchFeed(profile: ProfileName): Promise<RankedPostItem[]>
 
 export async function fetchBooks(profile: ProfileName): Promise<RankedBookItem[]> {
   try {
-    const data = await fetchJson(`/api/books?profile=${profile}&limit=250`);
+    const data = await fetchJson(`/api/books?profile=${profile}&limit=800`);
     const items = (data as { items?: RankedBookItem[] }).items;
     if (Array.isArray(items) && items.length > 0) return items;
     throw new Error('empty books');
