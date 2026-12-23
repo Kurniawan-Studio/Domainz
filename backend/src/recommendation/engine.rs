@@ -96,7 +96,11 @@ fn relevance(profile: &UserProfile, topics: &[String]) -> (f64, Vec<String>) {
     if matched.is_empty() {
         return (0.05, Vec::new());
     }
-    matched.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then_with(|| a.0.cmp(b.0)));
+    matched.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(b.0))
+    });
     let avg = matched.iter().map(|(_, w)| *w).sum::<f64>() / matched.len() as f64;
     (
         clamp01(avg),

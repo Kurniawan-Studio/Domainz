@@ -58,16 +58,22 @@ impl Database {
             };
         };
 
-        match sqlx::query_scalar::<_, i32>("SELECT 1")
-            .fetch_one(pool)
-            .await
-        {
-            Ok(_) => DatabaseHealth {
+        // Bound the probe: an unreachable database must answer
+        // "unavailable" quickly instead of hanging until the request
+        // timeout (10s) cuts it off.
+        let probe = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(pool),
+        )
+        .await;
+
+        match probe {
+            Ok(Ok(_)) => DatabaseHealth {
                 configured: true,
                 connected: true,
                 status: "connected",
             },
-            Err(_) => DatabaseHealth {
+            _ => DatabaseHealth {
                 configured: true,
                 connected: false,
                 status: "unavailable",

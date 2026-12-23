@@ -230,6 +230,10 @@ fn validate_sources(sources: &[SourceRef]) -> Result<(), RecoError> {
         // Only ordinary web links may be shown/clicked. Reject other
         // schemes (javascript:, data:, ...) and oversized URLs outright.
         if source.url.chars().count() > 2_000
+            || source
+                .url
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control())
             || !(source.url.starts_with("https://") || source.url.starts_with("http://"))
         {
             return Err(RecoError::InvalidInput(format!(

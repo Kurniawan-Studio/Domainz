@@ -312,6 +312,16 @@ fn non_web_source_urls_are_rejected() {
             .rank_posts(&demo_profile("student"), &posts, NOW, 10)
             .is_err()
     );
+
+    // Whitespace inside an otherwise web-like URL is also rejected
+    // (attribute-smuggling defense in depth).
+    let mut posts = demo_posts(NOW);
+    posts[0].sources[0].url = "https://example.com/a b".to_string();
+    assert!(
+        RecommendationEngine::default()
+            .rank_posts(&demo_profile("student"), &posts, NOW, 10)
+            .is_err()
+    );
 }
 
 #[test]

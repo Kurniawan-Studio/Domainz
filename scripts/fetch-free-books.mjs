@@ -68,11 +68,20 @@ async function download(id, gutenbergId) {
     if (response.ok) break;
   }
   if (!response?.ok) throw new Error(`HTTP ${response?.status ?? 'no response'}`);
+  const declared = Number(response.headers.get('content-length') ?? 0);
+  if (declared > MAX_BYTES) throw new Error(`declared size ${declared} exceeds limit`);
   const text = await response.text();
   if (text.length === 0 || text.length > MAX_BYTES) {
     throw new Error(`unexpected size ${text.length}`);
   }
-  if (!text.includes('Project Gutenberg') && !text.includes('START OF')) {
+  // Integrity: if the file carries a Gutenberg start marker with an
+  // ebook number, it MUST be the book we asked for — a wrong catalog ID
+  // must never silently mirror the wrong book into the library.
+  const marker = text.match(/\*\*\* START OF (?:THE |THIS )?PROJECT GUTENBERG EBOOK(?:\s+(\d+))?/i);
+  if (marker?.[1] && Number(marker[1]) !== gutenbergId) {
+    throw new Error(`wrong ebook in file: marker says ${marker[1]}, expected ${gutenbergId}`);
+  }
+  if (!marker && !text.includes('Project Gutenberg')) {
     throw new Error('does not look like a Gutenberg text');
   }
   await writeFile(join(OUT_DIR, `${id}.txt`), text, 'utf8');
