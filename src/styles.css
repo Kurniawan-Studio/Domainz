@@ -1498,3 +1498,11 @@ dialog .settings-toggle input {
 .feed-signal-track { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
 .feed-signal-fill { height: 100%; background: var(--primary); }
 @media (max-width: 560px) { .feed-signals { grid-template-columns: 1fr; } }
+.book-cover { height: 104px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; font-weight: 700; font-size: 17px; line-height: 1.3; padding: 12px; }
+.reader-shell { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); }
+.reader-head { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.reader-title { margin: 0; font-size: 24px; }
+.reader-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.reader-theme-btn[data-active="true"] { background: var(--primary); color: #fff; }
+.reader-content { line-height: 1.75; max-height: 70vh; overflow-y: auto; padding-right: 6px; }
+.reader-content p { margin: 0 0 1em; }

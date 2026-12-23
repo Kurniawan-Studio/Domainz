@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "npm run check && vite build",
+    "build": "npm run check && node scripts/fetch-free-books.mjs && vite build",
+    "fetch:books": "node scripts/fetch-free-books.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "vitest run",

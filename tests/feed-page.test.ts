@@ -1,6 +1,14 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fallbackFeed, mountFeedPage, type RankedPostItem } from '../src/features/feed/feed-page';
+import {
+  fallbackFeed,
+  mountBookReader,
+  mountFeedPage,
+  splitParagraphs,
+  stripGutenbergHeader,
+  type BookItem,
+  type RankedPostItem,
+} from '../src/features/feed/feed-page';
 
 beforeAll(() => {
   GlobalRegistrator.register();
@@ -170,6 +178,58 @@ describe('feed page', () => {
     expect(text).not.toContain('Psychology 2e');
     // Input survived the re-render (same element, value intact).
     expect(root.querySelector<HTMLInputElement>('input[data-book-search]') === search).toBe(true);
+  });
+
+  it('in-app reader renders mirrored text with theme and font controls', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          'Project Gutenberg license junk\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\n\nFirst paragraph of the book.\n\nSecond paragraph\ncontinues here.\n\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nlicense tail',
+          { status: 200 },
+        ),
+      ),
+    );
+    const book: BookItem = {
+      id: 'book-pride',
+      title: 'Pride and Prejudice',
+      author: { id: 'gutenberg', name: 'Jane Austen — Project Gutenberg', is_new_creator: false },
+      description: 'Classic.',
+      topics: ['literature'],
+      level: 'student',
+      chapters: 61,
+      sources: [{ title: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/1342' }],
+      published_at_ms: Date.UTC(2020, 0, 1),
+    };
+    const container = document.createElement('div');
+    document.body.append(container);
+    let closed = false;
+    mountBookReader(container, book, () => {
+      closed = true;
+    });
+    await tick();
+    await tick();
+
+    const text = container.textContent ?? '';
+    expect(text).toContain('First paragraph of the book.');
+    expect(text).toContain('Second paragraph continues here.');
+    expect(text).not.toContain('license junk');
+
+    const sepia = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Sepia');
+    sepia?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(sepia?.dataset.active).toBe('true');
+
+    const fontUp = [...container.querySelectorAll('button')].find((b) => b.textContent === 'A+');
+    fontUp?.dispatchEvent(new Event('click', { bubbles: true }));
+    const content = container.querySelector<HTMLElement>('.reader-content');
+    expect(content?.style.fontSize).toBe('20px');
+
+    const back = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Library'));
+    back?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(closed).toBe(true);
+
+    expect(splitParagraphs(' a \n\n b\n c ')).toEqual(['a', 'b c']);
+    expect(stripGutenbergHeader('x\n*** START OF Y ***\nbody')).toContain('body');
   });
 
   it('fallback feed keeps the viral-shallow post last', () => {

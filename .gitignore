@@ -10,3 +10,6 @@ target/
 .env
 .env.*
 !.env.example
+
+# Book texts mirrored at build time by scripts/fetch-free-books.mjs
+public/books/
