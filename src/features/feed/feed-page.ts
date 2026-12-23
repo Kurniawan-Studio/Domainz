@@ -257,8 +257,10 @@ export function mountFeedPage(root: HTMLElement): void {
   let bookQuery = '';
   let bookTopic = 'all';
   let bookLevel = 'all';
+  let bookLimit = 30;
   let feedTopic = 'all';
   let feedQuery = '';
+  let savedPostsOnly = false;
   let reloadSeq = 0;
   const hidden = new Set(readList(HIDDEN_KEY));
   const progress = readProgress();
@@ -309,11 +311,13 @@ export function mountFeedPage(root: HTMLElement): void {
   bookSearch.dataset.bookSearch = '';
   bookSearch.addEventListener('input', () => {
     bookQuery = bookSearch.value.trim().toLowerCase();
+    bookLimit = 30;
     renderList();
   });
   const topicChips = el('div', 'feed-topic-row');
   const levelChips = el('div', 'feed-topic-row');
-  bookControls.append(bookSearch, topicChips, levelChips);
+  const bookSummary = el('p', 'feed-meta', '');
+  bookControls.append(bookSearch, topicChips, levelChips, bookSummary);
 
   const feedTopicRow = el('div', 'feed-topic-row');
   feedTopicRow.setAttribute('aria-label', 'Filter feed by topic');
@@ -389,7 +393,19 @@ export function mountFeedPage(root: HTMLElement): void {
         });
         feedTopicRow.append(chip);
       }
+      const savedChip = document.createElement('button');
+      savedChip.type = 'button';
+      savedChip.className = 'button button--quiet';
+      savedChip.textContent = `★ Saved posts (${saved.size})`;
+      savedChip.dataset.active = String(savedPostsOnly);
+      savedChip.addEventListener('click', () => {
+        savedPostsOnly = !savedPostsOnly;
+        renderList();
+      });
+      feedTopicRow.append(savedChip);
+
       let visible = posts.filter((p) => !hidden.has(p.post.id));
+      if (savedPostsOnly) visible = visible.filter((p) => saved.has(p.post.id));
       if (feedTopic !== 'all') visible = visible.filter((p) => p.post.topics.includes(feedTopic));
       if (feedQuery) {
         visible = visible.filter(
@@ -406,9 +422,11 @@ export function mountFeedPage(root: HTMLElement): void {
             'feed-empty',
             feedQuery
               ? 'No posts match that search. Try another word.'
-              : feedTopic !== 'all'
-                ? 'No posts in this topic yet. Try another topic.'
-                : 'Everything is hidden. Good — you stay in control.',
+              : savedPostsOnly
+                ? 'No saved posts yet. Tap Save on any post and it will wait here.'
+                : feedTopic !== 'all'
+                  ? 'No posts in this topic yet. Try another topic.'
+                  : 'Everything is hidden. Good — you stay in control.',
           ),
         );
       }
@@ -422,6 +440,7 @@ export function mountFeedPage(root: HTMLElement): void {
       allButton.dataset.active = String(bookFilter === 'all');
       allButton.addEventListener('click', () => {
         bookFilter = 'all';
+        bookLimit = 30;
         renderList();
       });
       const savedButton = document.createElement('button');
@@ -431,6 +450,7 @@ export function mountFeedPage(root: HTMLElement): void {
       savedButton.dataset.active = String(bookFilter === 'saved');
       savedButton.addEventListener('click', () => {
         bookFilter = 'saved';
+        bookLimit = 30;
         renderList();
       });
       filterBar.append(allButton, savedButton);
@@ -448,6 +468,7 @@ export function mountFeedPage(root: HTMLElement): void {
         chip.dataset.active = String(bookTopic === topic);
         chip.addEventListener('click', () => {
           bookTopic = topic;
+          bookLimit = 30;
           renderList();
         });
         topicChips.append(chip);
@@ -462,6 +483,7 @@ export function mountFeedPage(root: HTMLElement): void {
         chip.dataset.active = String(bookLevel === level);
         chip.addEventListener('click', () => {
           bookLevel = level;
+          bookLimit = 30;
           renderList();
         });
         levelChips.append(chip);
@@ -477,6 +499,15 @@ export function mountFeedPage(root: HTMLElement): void {
             b.book.author.name.toLowerCase().includes(bookQuery),
         );
       }
+      // Unfiltered library view: books already started float to the top
+      // so a student can continue exactly where they left off.
+      if (bookFilter === 'all' && !bookQuery && bookTopic === 'all' && bookLevel === 'all') {
+        const started = (id: string): number => {
+          const p = progress[id] ?? 0;
+          return p > 0 && p < 1 ? 0 : 1;
+        };
+        visible = [...visible].sort((a, b) => started(a.book.id) - started(b.book.id));
+      }
       if (visible.length === 0) {
         list.append(
           el(
@@ -488,7 +519,27 @@ export function mountFeedPage(root: HTMLElement): void {
           ),
         );
       }
-      for (const item of visible) list.append(bookCard(item));
+      const savedCount = books.filter((b) => savedBooks.has(b.book.id)).length;
+      const inProgressCount = books.filter((b) => {
+        const p = progress[b.book.id] ?? 0;
+        return p > 0 && p < 1;
+      }).length;
+      const finishedCount = books.filter((b) => (progress[b.book.id] ?? 0) >= 1).length;
+      bookSummary.textContent = `★ Saved ${savedCount} • In progress ${inProgressCount} • Finished ${finishedCount} • ${books.length} books total`;
+
+      const page = visible.slice(0, bookLimit);
+      for (const item of page) list.append(bookCard(item));
+      if (visible.length > bookLimit) {
+        const moreButton = document.createElement('button');
+        moreButton.type = 'button';
+        moreButton.className = 'button button--quiet';
+        moreButton.textContent = `Show more (${visible.length - bookLimit} more)`;
+        moreButton.addEventListener('click', () => {
+          bookLimit += 30;
+          renderList();
+        });
+        list.append(moreButton);
+      }
     }
   }
 
@@ -557,7 +608,8 @@ export function mountFeedPage(root: HTMLElement): void {
     saveButton.addEventListener('click', () => {
       if (saved.has(post.id)) saved.delete(post.id); else saved.add(post.id);
       writeList(SAVED_KEY, [...saved]);
-      refreshSave();
+      if (savedPostsOnly) renderList();
+      else refreshSave();
     });
     const hideButton = document.createElement('button');
     hideButton.type = 'button';

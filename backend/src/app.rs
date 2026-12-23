@@ -32,7 +32,7 @@ fn routes(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/config", get(public_config))
         .route("/api/feed", get(feed_demo).post(feed_custom))
-        .route("/api/books", get(books_demo))
+        .route("/api/books", get(books_demo).post(books_custom))
         .with_state(state)
 }
 
@@ -60,7 +60,7 @@ pub fn books_router(state: AppState) -> Router {
     security::apply_security_layers(
         Router::new()
             .route("/books", get(books_demo))
-            .route("/api/books", get(books_demo))
+            .route("/api/books", get(books_demo).post(books_custom))
             .with_state(state),
         RateLimiter::from_env(),
     )
@@ -223,15 +223,46 @@ async fn books_demo(
     }))
 }
 
-/// POST body for ranking caller-supplied books (kept for symmetry with
-/// the feed; the demo endpoint above is what the UI uses today).
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct BooksRequest {
     #[serde(default)]
     pub profile: UserProfile,
+    /// Candidate books. Empty/absent means "rank the demo catalog".
     #[serde(default)]
     pub books: Vec<Book>,
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// Epoch ms "now" for reproducible ranking; defaults to server time.
+    #[serde(default)]
+    pub now_ms: Option<i64>,
+}
+
+/// `POST /api/books` — rank caller-supplied books with the same engine
+/// and validation as the feed.
+async fn books_custom(
+    Json(request): Json<BooksRequest>,
+) -> Result<Json<BooksResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let now = request.now_ms.unwrap_or_else(now_ms);
+    let limit = request.limit.unwrap_or(10);
+    if !(1..=250).contains(&limit) {
+        return Err(reco_error(crate::recommendation::RecoError::InvalidInput(
+            "limit must be between 1 and 250".into(),
+        )));
+    }
+    let books = if request.books.is_empty() {
+        demo::demo_books(now)
+    } else {
+        request.books
+    };
+    let engine = RecommendationEngine::default();
+    let items = engine
+        .rank_books(&request.profile, &books, now, limit)
+        .map_err(reco_error)?;
+    Ok(Json(BooksResponse {
+        engine: "rust-weighted-v1",
+        cold_start: request.profile.is_cold_start(),
+        items,
+    }))
 }
 
 #[cfg(test)]
@@ -394,6 +425,55 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(other_client.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn custom_books_endpoint_ranks_and_validates() {
+        let book = serde_json::json!({
+            "id": "custom-1",
+            "title": "Custom Book",
+            "author": {"id": "a1", "name": "Author One"},
+            "description": "A caller-supplied book.",
+            "topics": ["psychology"],
+            "level": "student",
+            "chapters": 10,
+            "sources": [{"title": "Publisher", "url": "https://example.org/book"}],
+            "quality": {
+                "completeness": 0.9, "clarity": 0.9, "usefulness": 0.9,
+                "learning_value": 0.9, "evidence_quality": 0.8,
+                "source_transparency": 0.9, "corrections_handled": 0.8
+            },
+            "published_at_ms": 1_700_000_000_000_i64
+        });
+        let body = serde_json::json!({ "books": [book], "now_ms": 1_800_000_000_000_i64 }).to_string();
+        let response = router(test_state())
+            .oneshot(
+                Request::post("/api/books")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(value["items"][0]["book"]["id"], "custom-1");
+
+        // Out-of-range quality signals are rejected, not clamped silently.
+        let mut bad = book.clone();
+        bad["quality"]["completeness"] = serde_json::json!(7.0);
+        let body = serde_json::json!({ "books": [bad] }).to_string();
+        let response = router(test_state())
+            .oneshot(
+                Request::post("/api/books")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[tokio::test]

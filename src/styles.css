@@ -1509,3 +1509,5 @@ dialog .settings-toggle input {
 .reader-theme-btn[data-active="true"] { background: var(--primary); color: #fff; }
 .reader-content { line-height: 1.75; max-height: 70vh; overflow-y: auto; padding-right: 6px; }
 .reader-content p { margin: 0 0 1em; }
+.reader-toc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reader-toc[hidden] { display: none; }

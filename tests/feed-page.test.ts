@@ -149,7 +149,7 @@ describe('feed page', () => {
     expect(save).toBeTruthy();
     save?.dispatchEvent(new Event('click', { bubbles: true }));
 
-    const savedFilter = [...root.querySelectorAll('button')].find((b) => b.textContent?.startsWith('★ Saved'));
+    const savedFilter = [...root.querySelectorAll('button')].find((b) => b.textContent?.startsWith('★ Saved ('));
     savedFilter?.dispatchEvent(new Event('click', { bubbles: true }));
     const text = root.textContent ?? '';
     expect(text).toContain('Psychology 2e');
@@ -185,7 +185,7 @@ describe('feed page', () => {
       'fetch',
       vi.fn().mockResolvedValue(
         new Response(
-          'Project Gutenberg license junk\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\n\nFirst paragraph of the book.\n\nSecond paragraph\ncontinues here.\n\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nlicense tail',
+          'Project Gutenberg license junk\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\n\nFirst paragraph of the book.\n\nCHAPTER 1\n\nSecond paragraph\ncontinues here.\n\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nlicense tail',
           { status: 200 },
         ),
       ),
@@ -214,6 +214,7 @@ describe('feed page', () => {
     expect(text).toContain('First paragraph of the book.');
     expect(text).toContain('Second paragraph continues here.');
     expect(text).not.toContain('license junk');
+    expect(text).toContain('CHAPTER 1');
 
     const sepia = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Sepia');
     sepia?.dispatchEvent(new Event('click', { bubbles: true }));
@@ -223,6 +224,11 @@ describe('feed page', () => {
     fontUp?.dispatchEvent(new Event('click', { bubbles: true }));
     const content = container.querySelector<HTMLElement>('.reader-content');
     expect(content?.style.fontSize).toBe('20px');
+
+    // Scroll position persists per book.
+    content!.scrollTop = 120;
+    content!.dispatchEvent(new Event('scroll'));
+    expect(globalThis.localStorage?.getItem('domainz.reader.pos.book-pride')).toBe('120');
 
     const back = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Library'));
     back?.dispatchEvent(new Event('click', { bubbles: true }));
@@ -246,6 +252,28 @@ describe('feed page', () => {
     expect(search).toBeTruthy();
     search!.value = 'memory';
     search!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const text = root.textContent ?? '';
+    expect(text).toContain('How memory actually works');
+    expect(text).not.toContain('Photosynthesis explained');
+  });
+
+  it('saved posts filter shows only saved posts', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountFeedPage(root);
+    await tick();
+    await tick();
+
+    const save = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Save');
+    save?.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const savedChip = [...root.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith('★ Saved posts'),
+    );
+    expect(savedChip).toBeTruthy();
+    savedChip?.dispatchEvent(new Event('click', { bubbles: true }));
 
     const text = root.textContent ?? '';
     expect(text).toContain('How memory actually works');

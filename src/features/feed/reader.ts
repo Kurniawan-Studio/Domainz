@@ -129,8 +129,18 @@ export function mountBookReader(container: HTMLElement, book: BookItem, onClose:
   });
   controls.append(fontDown, fontUp);
 
+  const toc = el('div', 'reader-toc');
+  toc.hidden = true;
   const content = el('div', 'reader-content', 'Loading…');
-  root.append(head, controls, content);
+  const POS_KEY = `domainz.reader.pos.${book.id}`;
+  content.addEventListener('scroll', () => {
+    try {
+      globalThis.localStorage?.setItem(POS_KEY, String(content.scrollTop));
+    } catch {
+      /* storage unavailable: position just won't persist */
+    }
+  });
+  root.append(head, controls, toc, content);
 
   function applyTheme(): void {
     root.style.background = theme.background;
@@ -153,7 +163,35 @@ export function mountBookReader(container: HTMLElement, book: BookItem, onClose:
       const paragraphs = splitParagraphs(stripGutenbergHeader(text));
       content.replaceChildren();
       if (paragraphs.length === 0) throw new Error('empty book text');
-      for (const paragraph of paragraphs) content.append(el('p', undefined, paragraph));
+      const paragraphEls = paragraphs.map((paragraph) => {
+        const node = el('p', undefined, paragraph);
+        content.append(node);
+        return node;
+      });
+      // Table of contents from chapter/part headings in the text.
+      toc.replaceChildren(el('span', 'feed-meta', 'Chapters:'));
+      let tocCount = 0;
+      paragraphEls.forEach((node, index) => {
+        const text = paragraphs[index] ?? '';
+        if (tocCount >= 80 || text.length > 120) return;
+        if (!/^(chapter|book|part|letter)\b/i.test(text)) return;
+        tocCount += 1;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button button--quiet';
+        button.textContent = text.length > 42 ? `${text.slice(0, 42)}…` : text;
+        button.addEventListener('click', () => {
+          content.scrollTop = node.offsetTop;
+        });
+        toc.append(button);
+      });
+      toc.hidden = tocCount === 0;
+      try {
+        const savedPos = Number(globalThis.localStorage?.getItem(POS_KEY) ?? '');
+        if (Number.isFinite(savedPos) && savedPos > 0) content.scrollTop = savedPos;
+      } catch {
+        /* ignore: start at the top */
+      }
     })
     .catch(() => {
       content.replaceChildren(
