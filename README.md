@@ -1,7 +1,8 @@
 # DomainZ — Learn with a Feed & Books
 
-A learning app for students: useful material matched to your level and
-interests, ranked by how much it teaches — not by likes.
+A learning app for students everywhere: accurate material matched to
+your level, interests, and goals — with verifiable sources and real
+free books, ranked by how much they teach, not by likes.
 
 ## Experience
 

@@ -1486,6 +1486,9 @@ dialog .settings-toggle input {
 .feed-progress-bar { height: 100%; background: var(--primary); transition: width .2s; }
 .feed-empty { color: var(--text-muted); font-size: 14px; }
 .feed-read-link { text-decoration: none; display: inline-flex; align-items: center; }
+.feed-how { background: var(--primary-soft); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; color: var(--text-muted); }
+.feed-how h2 { font-size: 15px; color: var(--text); margin: 0 0 6px; }
+.feed-how p { margin: 0; line-height: 1.6; }
 .feed-book-controls { display: flex; flex-direction: column; gap: 8px; }
 .feed-book-controls[hidden] { display: none; }
 .feed-search { width: 100%; padding: 10px 12px; font-size: 15px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }

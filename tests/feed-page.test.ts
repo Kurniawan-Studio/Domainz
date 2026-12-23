@@ -232,6 +232,26 @@ describe('feed page', () => {
     expect(stripGutenbergHeader('x\n*** START OF Y ***\nbody')).toContain('body');
   });
 
+  it('feed search filters posts and the how-it-works box is shown', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountFeedPage(root);
+    await tick();
+    await tick();
+
+    expect(root.textContent ?? '').toContain('How we pick your material');
+
+    const search = root.querySelector<HTMLInputElement>('input[data-feed-search]');
+    expect(search).toBeTruthy();
+    search!.value = 'memory';
+    search!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const text = root.textContent ?? '';
+    expect(text).toContain('How memory actually works');
+    expect(text).not.toContain('Photosynthesis explained');
+  });
+
   it('fallback feed keeps the viral-shallow post last', () => {
     const items = fallbackFeed();
     expect(items[items.length - 1]?.post.id).toBe('viral-shallow');

@@ -258,6 +258,7 @@ export function mountFeedPage(root: HTMLElement): void {
   let bookTopic = 'all';
   let bookLevel = 'all';
   let feedTopic = 'all';
+  let feedQuery = '';
   let reloadSeq = 0;
   const hidden = new Set(readList(HIDDEN_KEY));
   const progress = readProgress();
@@ -270,8 +271,8 @@ export function mountFeedPage(root: HTMLElement): void {
   back.href = './';
   const titleWrap = el('div');
   titleWrap.append(
-    el('h1', 'feed-title', 'Learn something useful today'),
-    el('p', 'feed-subtitle', 'Material matched to your level and interests. Useful information > real learning > healthy discovery — viral likes never make content good.'),
+    el('h1', 'feed-title', 'Find the material you actually need'),
+    el('p', 'feed-subtitle', 'DomainZ helps learners everywhere get accurate material matched to their level and goals — verified sources, real free books, and no popularity tricks. Useful information > real learning > healthy discovery.'),
   );
   const profileLabel = el('label', 'feed-profile-label', 'My level: ');
   const profileSelect = document.createElement('select');
@@ -317,7 +318,26 @@ export function mountFeedPage(root: HTMLElement): void {
   const feedTopicRow = el('div', 'feed-topic-row');
   feedTopicRow.setAttribute('aria-label', 'Filter feed by topic');
 
-  shell.append(header, tabs, status, feedTopicRow, bookControls, list);
+  const feedControls = el('div', 'feed-book-controls');
+  const feedSearch = document.createElement('input');
+  feedSearch.type = 'search';
+  feedSearch.className = 'feed-search';
+  feedSearch.placeholder = 'Search the feed by title, author, or keyword…';
+  feedSearch.setAttribute('aria-label', 'Search the feed');
+  feedSearch.dataset.feedSearch = '';
+  feedSearch.addEventListener('input', () => {
+    feedQuery = feedSearch.value.trim().toLowerCase();
+    renderList();
+  });
+  feedControls.append(feedSearch, feedTopicRow);
+
+  const howBox = el('div', 'feed-how');
+  howBox.append(
+    el('h2', undefined, 'How we pick your material'),
+    el('p', undefined, '1) Pick your level — Beginner, Student, or Advanced — and material is matched to it.  2) Every post shows its sources and quality scores, so you can judge accuracy yourself.  3) Likes never buy rank: a quiet, correct explanation beats a viral one. Books are real and free from their publishers.'),
+  );
+
+  shell.append(header, tabs, status, howBox, feedControls, bookControls, list);
   root.append(shell);
 
   function tabButton(label: string, onClick: () => void): HTMLButtonElement {
@@ -335,7 +355,7 @@ export function mountFeedPage(root: HTMLElement): void {
     feedTab.dataset.active = String(tab === 'feed');
     bookTab.dataset.active = String(tab === 'book');
     bookControls.hidden = tab !== 'book';
-    feedTopicRow.hidden = tab !== 'feed';
+    feedControls.hidden = tab !== 'feed';
     renderList();
   }
 
@@ -371,14 +391,24 @@ export function mountFeedPage(root: HTMLElement): void {
       }
       let visible = posts.filter((p) => !hidden.has(p.post.id));
       if (feedTopic !== 'all') visible = visible.filter((p) => p.post.topics.includes(feedTopic));
+      if (feedQuery) {
+        visible = visible.filter(
+          (p) =>
+            p.post.title.toLowerCase().includes(feedQuery) ||
+            p.post.body.toLowerCase().includes(feedQuery) ||
+            p.post.author.name.toLowerCase().includes(feedQuery),
+        );
+      }
       if (visible.length === 0) {
         list.append(
           el(
             'p',
             'feed-empty',
-            feedTopic !== 'all'
-              ? 'No posts in this topic yet. Try another topic.'
-              : 'Everything is hidden. Good — you stay in control.',
+            feedQuery
+              ? 'No posts match that search. Try another word.'
+              : feedTopic !== 'all'
+                ? 'No posts in this topic yet. Try another topic.'
+                : 'Everything is hidden. Good — you stay in control.',
           ),
         );
       }
