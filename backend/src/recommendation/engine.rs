@@ -316,7 +316,7 @@ impl RecommendationEngine {
     ) -> Result<Vec<RankedBook>, RecoError> {
         self.config.validate()?;
         profile.validate()?;
-        if books.len() > 200 {
+        if books.len() > 1_000 {
             return Err(RecoError::InvalidInput("too many candidate books".into()));
         }
         if limit == 0 {

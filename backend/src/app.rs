@@ -121,9 +121,9 @@ fn parse_limit(query: &HashMap<String, String>) -> Result<usize, crate::recommen
     match query.get("limit") {
         None => Ok(10),
         Some(raw) => match raw.parse::<usize>() {
-            Ok(n) if (1..=100).contains(&n) => Ok(n),
+            Ok(n) if (1..=250).contains(&n) => Ok(n),
             _ => Err(crate::recommendation::RecoError::InvalidInput(
-                "limit must be between 1 and 100".into(),
+                "limit must be between 1 and 250".into(),
             )),
         },
     }
@@ -180,9 +180,9 @@ async fn feed_custom(
 ) -> Result<Json<FeedResponse>, (StatusCode, Json<serde_json::Value>)> {
     let now = request.now_ms.unwrap_or_else(now_ms);
     let limit = request.limit.unwrap_or(10);
-    if !(1..=100).contains(&limit) {
+    if !(1..=250).contains(&limit) {
         return Err(reco_error(crate::recommendation::RecoError::InvalidInput(
-            "limit must be between 1 and 100".into(),
+            "limit must be between 1 and 250".into(),
         )));
     }
     let posts = if request.posts.is_empty() {

@@ -93,7 +93,7 @@ export async function fetchFeed(profile: ProfileName): Promise<RankedPostItem[]>
 
 export async function fetchBooks(profile: ProfileName): Promise<RankedBookItem[]> {
   try {
-    const data = await fetchJson(`/api/books?profile=${profile}&limit=100`);
+    const data = await fetchJson(`/api/books?profile=${profile}&limit=250`);
     const items = (data as { items?: RankedBookItem[] }).items;
     if (Array.isArray(items) && items.length > 0) return items;
     throw new Error('empty books');
@@ -550,7 +550,7 @@ export function mountFeedPage(root: HTMLElement): void {
     card.append(
       el('h2', 'feed-card-title', book.title),
       el('p', 'feed-card-body', book.description),
-      el('p', 'feed-meta', `${book.author.name} • ${book.chapters} chapters • Learning value ${Math.round(item.signals.learning_value * 100)}%`),
+      el('p', 'feed-meta', `${book.author.name}${book.chapters > 0 ? ` • ${book.chapters} chapters` : ''} • Learning value ${Math.round(item.signals.learning_value * 100)}%`),
     );
     const chips = el('div', 'feed-chips');
     for (const topic of book.topics) chips.append(el('span', 'feed-chip', `#${topic}`));
@@ -646,6 +646,9 @@ export const MIRRORED_BOOK_IDS = new Set([
   'book-art-of-war', 'book-walden', 'book-huckleberry-finn',
   'book-treasure-island', 'book-christmas-carol', 'book-time-machine',
   'book-secret-garden',
+  'book-g345', 'book-g64317', 'book-g1184', 'book-g135', 'book-g1727',
+  'book-g2554', 'book-g2701', 'book-g98', 'book-g236', 'book-g74',
+  'book-g16', 'book-g174',
 ]);
 
 export interface ReaderTheme {
