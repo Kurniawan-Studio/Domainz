@@ -399,7 +399,7 @@ export function mountFeedPage(root: HTMLElement): void {
       const savedChip = document.createElement('button');
       savedChip.type = 'button';
       savedChip.className = 'button button--quiet';
-      savedChip.textContent = `★ Saved posts (${posts.filter((p) => saved.has(p.post.id)).length})`;
+      savedChip.textContent = `★ Saved posts (${posts.filter((p) => saved.has(p.post.id) && !hidden.has(p.post.id)).length})`;
       savedChip.dataset.active = String(savedPostsOnly);
       savedChip.setAttribute('aria-pressed', String(savedPostsOnly));
       savedChip.addEventListener('click', () => {
@@ -427,7 +427,7 @@ export function mountFeedPage(root: HTMLElement): void {
             feedQuery
               ? 'No posts match that search. Try another word.'
               : savedPostsOnly
-                ? 'No saved posts yet. Tap Save on any post and it will wait here.'
+                ? 'No saved posts to show here. Tap Save on any post and it will wait here.'
                 : feedTopic !== 'all'
                   ? 'No posts in this topic yet. Try another topic.'
                   : 'Everything is hidden. Good — you stay in control.',

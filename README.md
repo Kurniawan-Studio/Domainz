@@ -10,7 +10,7 @@ free books, ranked by how much they teach, not by likes.
   each showing its signal breakdown (relevance, quality, learning,
   credibility) and *why* it was recommended, with topic filters.
   Unsupported claims and engagement bait are flagged or pushed down.
-- **Books** — 54+ real books that are free from their publishers,
+- **Books** — 765 real books that are free from their publishers,
   structured by subject and level (Beginner / Student / Advanced) so
   material matches the reader's ability: OpenStax textbooks (Rice
   University), *The Feynman Lectures on Physics* (Caltech), free

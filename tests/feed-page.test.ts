@@ -281,6 +281,30 @@ describe('feed page', () => {
     expect(text).not.toContain('Photosynthesis explained');
   });
 
+  it('saved count excludes hidden posts (no phantom count)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountFeedPage(root);
+    await tick();
+    await tick();
+
+    // Save the first post, then hide it: the Saved chip must not claim
+    // a saved post that the saved view cannot show.
+    const save = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Save');
+    save?.dispatchEvent(new Event('click', { bubbles: true }));
+    const hide = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Not interested');
+    hide?.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const chip = [...root.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith('★ Saved posts'),
+    );
+    expect(chip?.textContent).toContain('(0)');
+
+    chip?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(root.textContent ?? '').toContain('No saved posts to show here');
+  });
+
   it('fallback feed keeps the viral-shallow post last', () => {
     const items = fallbackFeed();
     expect(items[items.length - 1]?.post.id).toBe('viral-shallow');
