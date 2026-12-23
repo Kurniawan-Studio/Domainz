@@ -238,7 +238,7 @@ fn validate_sources(sources: &[SourceRef]) -> Result<(), RecoError> {
         {
             return Err(RecoError::InvalidInput(format!(
                 "source URL must be an http(s) link: {}",
-                &source.url.chars().take(80).collect::<String>()
+                source.url.chars().take(80).collect::<String>()
             )));
         }
         if source.title.chars().count() > 200 {

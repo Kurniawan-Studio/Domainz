@@ -357,7 +357,9 @@ export function mountFeedPage(root: HTMLElement): void {
   function setTab(next: Tab): void {
     tab = next;
     feedTab.dataset.active = String(tab === 'feed');
+    feedTab.setAttribute('aria-pressed', String(tab === 'feed'));
     bookTab.dataset.active = String(tab === 'book');
+    bookTab.setAttribute('aria-pressed', String(tab === 'book'));
     bookControls.hidden = tab !== 'book';
     feedControls.hidden = tab !== 'feed';
     renderList();
@@ -387,6 +389,7 @@ export function mountFeedPage(root: HTMLElement): void {
         chip.className = 'button button--quiet';
         chip.textContent = topic === 'all' ? 'All topics' : `#${topic}`;
         chip.dataset.active = String(feedTopic === topic);
+        chip.setAttribute('aria-pressed', String(feedTopic === topic));
         chip.addEventListener('click', () => {
           feedTopic = topic;
           renderList();
@@ -396,8 +399,9 @@ export function mountFeedPage(root: HTMLElement): void {
       const savedChip = document.createElement('button');
       savedChip.type = 'button';
       savedChip.className = 'button button--quiet';
-      savedChip.textContent = `★ Saved posts (${saved.size})`;
+      savedChip.textContent = `★ Saved posts (${posts.filter((p) => saved.has(p.post.id)).length})`;
       savedChip.dataset.active = String(savedPostsOnly);
+      savedChip.setAttribute('aria-pressed', String(savedPostsOnly));
       savedChip.addEventListener('click', () => {
         savedPostsOnly = !savedPostsOnly;
         renderList();
@@ -438,6 +442,7 @@ export function mountFeedPage(root: HTMLElement): void {
       allButton.className = 'button button--quiet';
       allButton.textContent = `All books (${books.length})`;
       allButton.dataset.active = String(bookFilter === 'all');
+      allButton.setAttribute('aria-pressed', String(bookFilter === 'all'));
       allButton.addEventListener('click', () => {
         bookFilter = 'all';
         bookLimit = 30;
@@ -448,6 +453,7 @@ export function mountFeedPage(root: HTMLElement): void {
       savedButton.className = 'button button--quiet';
       savedButton.textContent = `★ Saved (${savedBooks.size})`;
       savedButton.dataset.active = String(bookFilter === 'saved');
+      savedButton.setAttribute('aria-pressed', String(bookFilter === 'saved'));
       savedButton.addEventListener('click', () => {
         bookFilter = 'saved';
         bookLimit = 30;
@@ -466,6 +472,7 @@ export function mountFeedPage(root: HTMLElement): void {
         chip.className = 'button button--quiet';
         chip.textContent = topic === 'all' ? 'All topics' : `#${topic}`;
         chip.dataset.active = String(bookTopic === topic);
+        chip.setAttribute('aria-pressed', String(bookTopic === topic));
         chip.addEventListener('click', () => {
           bookTopic = topic;
           bookLimit = 30;
@@ -481,6 +488,7 @@ export function mountFeedPage(root: HTMLElement): void {
         chip.className = 'button button--quiet';
         chip.textContent = level === 'all' ? 'All levels' : levelLabel(level);
         chip.dataset.active = String(bookLevel === level);
+        chip.setAttribute('aria-pressed', String(bookLevel === level));
         chip.addEventListener('click', () => {
           bookLevel = level;
           bookLimit = 30;

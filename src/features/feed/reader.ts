@@ -65,7 +65,7 @@ export function splitParagraphs(text: string): string[] {
     .replace(/\r\n?/g, '\n')
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s+/g, ' ').trim())
-    .filter((p) => p.length > 0);
+    .filter((p) => p.length > 0 && !p.startsWith('[Illustration'));
 }
 
 /**
@@ -148,6 +148,7 @@ export function mountBookReader(container: HTMLElement, book: BookItem, onClose:
     content.style.fontSize = `${fontSize}px`;
     for (const button of themeButtons) {
       button.dataset.active = String(button.dataset.theme === theme.id);
+      button.setAttribute('aria-pressed', String(button.dataset.theme === theme.id));
     }
   }
 
@@ -181,7 +182,11 @@ export function mountBookReader(container: HTMLElement, book: BookItem, onClose:
         button.className = 'button button--quiet';
         button.textContent = text.length > 42 ? `${text.slice(0, 42)}…` : text;
         button.addEventListener('click', () => {
-          content.scrollTop = node.offsetTop;
+          try {
+            node.scrollIntoView({ block: 'start' });
+          } catch {
+            content.scrollTop = node.offsetTop;
+          }
         });
         toc.append(button);
       });

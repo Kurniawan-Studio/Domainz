@@ -88,7 +88,7 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<HealthRespon
         },
         Json(HealthResponse {
             status: if is_healthy { "ok" } else { "degraded" },
-            service: "ai-code-editor-backend",
+            service: "domainz-backend",
             version: env!("CARGO_PKG_VERSION"),
             database,
             ai_configured: state.ai_configured,
@@ -100,13 +100,7 @@ async fn public_config(State(state): State<AppState>) -> Json<PublicConfigRespon
     Json(PublicConfigResponse {
         database_configured: state.database.is_configured(),
         ai_configured: state.ai_configured,
-        features: vec![
-            "health",
-            "neon-ready",
-            "local-project-foundation",
-            "feed",
-            "books",
-        ],
+        features: vec!["health", "neon-ready", "feed", "books", "in-app-reader"],
     })
 }
 
@@ -129,6 +123,21 @@ fn parse_limit(query: &HashMap<String, String>) -> Result<usize, crate::recommen
     }
 }
 
+/// Demo profiles are a fixed set; typos should fail loudly (422)
+/// instead of silently falling back to the student profile.
+fn validate_demo_profile_name(name: &str) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    if matches!(name, "student" | "researcher" | "cold") {
+        Ok(())
+    } else {
+        Err(reco_error(crate::recommendation::RecoError::InvalidInput(
+            format!(
+                "unknown profile '{}' (use student, researcher, or cold)",
+                name.chars().take(40).collect::<String>()
+            ),
+        )))
+    }
+}
+
 fn reco_error(err: crate::recommendation::RecoError) -> (StatusCode, Json<serde_json::Value>) {
     (
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -142,6 +151,7 @@ async fn feed_demo(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Json<FeedResponse>, (StatusCode, Json<serde_json::Value>)> {
     let profile_name = query.get("profile").map_or("student", String::as_str);
+    validate_demo_profile_name(profile_name)?;
     let profile = demo::demo_profile(profile_name);
     let now = now_ms();
     let limit = parse_limit(&query).map_err(reco_error)?;
@@ -209,6 +219,7 @@ async fn books_demo(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Json<BooksResponse>, (StatusCode, Json<serde_json::Value>)> {
     let profile_name = query.get("profile").map_or("student", String::as_str);
+    validate_demo_profile_name(profile_name)?;
     let profile = demo::demo_profile(profile_name);
     let now = now_ms();
     let limit = parse_limit(&query).map_err(reco_error)?;
@@ -445,7 +456,8 @@ mod tests {
             },
             "published_at_ms": 1_700_000_000_000_i64
         });
-        let body = serde_json::json!({ "books": [book], "now_ms": 1_800_000_000_000_i64 }).to_string();
+        let body =
+            serde_json::json!({ "books": [book], "now_ms": 1_800_000_000_000_i64 }).to_string();
         let response = router(test_state())
             .oneshot(
                 Request::post("/api/books")
@@ -456,7 +468,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(value["items"][0]["book"]["id"], "custom-1");
 
@@ -473,6 +487,14 @@ mod tests {
             )
             .await
             .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn unknown_demo_profile_is_rejected() {
+        let response = get(&router(test_state()), "/api/feed?profile=bogus").await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let response = get(&router(test_state()), "/api/books?profile=bogus").await;
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 

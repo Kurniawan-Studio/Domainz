@@ -235,6 +235,7 @@ describe('feed page', () => {
     expect(closed).toBe(true);
 
     expect(splitParagraphs(' a \n\n b\n c ')).toEqual(['a', 'b c']);
+    expect(splitParagraphs('[Illustration: a cat]\n\nReal text.')).toEqual(['Real text.']);
     expect(stripGutenbergHeader('x\n*** START OF Y ***\nbody')).toContain('body');
   });
 

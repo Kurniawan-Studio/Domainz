@@ -168,6 +168,20 @@ fn feedback_of(profile: &UserProfile, post: &Post) -> f64 {
     signal
 }
 
+/// Everything needed to score one item, bundled so `score_parts`
+/// stays readable as signals grow.
+struct ScoreInput<'a> {
+    profile: &'a UserProfile,
+    topics: &'a [String],
+    content_type: ContentType,
+    published_at_ms: i64,
+    source_count: usize,
+    quality: &'a QualitySignals,
+    penalties: &'a super::model::PenaltySignals,
+    feedback: f64,
+    now_ms: i64,
+}
+
 pub struct RecommendationEngine {
     config: RankingConfig,
 }
@@ -187,18 +201,18 @@ impl RecommendationEngine {
         &self.config
     }
 
-    fn score_parts(
-        &self,
-        profile: &UserProfile,
-        topics: &[String],
-        content_type: ContentType,
-        published_at_ms: i64,
-        source_count: usize,
-        quality: &QualitySignals,
-        penalties: &super::model::PenaltySignals,
-        feedback: f64,
-        now_ms: i64,
-    ) -> (f64, SignalBreakdown, Vec<String>) {
+    fn score_parts(&self, input: ScoreInput<'_>) -> (f64, SignalBreakdown, Vec<String>) {
+        let ScoreInput {
+            profile,
+            topics,
+            content_type,
+            published_at_ms,
+            source_count,
+            quality,
+            penalties,
+            feedback,
+            now_ms,
+        } = input;
         let (relevance, matched_topics) = relevance(profile, topics);
         let quality_signal = quality_of(quality);
         let freshness = freshness_of(
@@ -271,17 +285,17 @@ impl RecommendationEngine {
                 continue;
             }
             let feedback = feedback_of(profile, post);
-            let (mut score, signals, matched) = self.score_parts(
+            let (mut score, signals, matched) = self.score_parts(ScoreInput {
                 profile,
-                &post.topics,
-                post.content_type,
-                post.published_at_ms,
-                post.sources.len(),
-                &post.quality,
-                &post.penalties,
+                topics: &post.topics,
+                content_type: post.content_type,
+                published_at_ms: post.published_at_ms,
+                source_count: post.sources.len(),
+                quality: &post.quality,
+                penalties: &post.penalties,
                 feedback,
                 now_ms,
-            );
+            });
             // Fair exposure for new creators — only when the work itself
             // shows quality. This buys a chance to be seen, not a rank.
             if post.author.is_new_creator && signals.quality >= 0.6 {
@@ -347,17 +361,17 @@ impl RecommendationEngine {
             } else {
                 0.5
             };
-            let (score, signals, matched) = self.score_parts(
+            let (score, signals, matched) = self.score_parts(ScoreInput {
                 profile,
-                &book.topics,
-                ContentType::Book,
-                book.published_at_ms,
-                book.sources.len(),
-                &book.quality,
-                &book.penalties,
+                topics: &book.topics,
+                content_type: ContentType::Book,
+                published_at_ms: book.published_at_ms,
+                source_count: book.sources.len(),
+                quality: &book.quality,
+                penalties: &book.penalties,
                 feedback,
                 now_ms,
-            );
+            });
             let explanation = explain(
                 profile.is_cold_start(),
                 &matched,

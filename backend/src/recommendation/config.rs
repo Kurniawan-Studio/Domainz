@@ -134,21 +134,27 @@ mod tests {
 
     #[test]
     fn weights_that_do_not_sum_to_one_are_rejected() {
-        let mut config = RankingConfig::default();
-        config.relevance_weight = 0.9;
+        let config = RankingConfig {
+            relevance_weight: 0.9,
+            ..Default::default()
+        };
         let err = config.validate().unwrap_err();
         assert!(err.to_string().contains("sum to 1.0"), "{err}");
     }
 
     #[test]
     fn negative_and_non_finite_weights_are_rejected() {
-        let mut config = RankingConfig::default();
-        config.quality_weight = -0.1;
-        config.relevance_weight = 0.35;
+        let config = RankingConfig {
+            quality_weight: -0.1,
+            relevance_weight: 0.35,
+            ..Default::default()
+        };
         assert!(config.validate().is_err());
 
-        let mut config = RankingConfig::default();
-        config.learning_weight = f64::NAN;
+        let config = RankingConfig {
+            learning_weight: f64::NAN,
+            ..Default::default()
+        };
         assert!(config.validate().is_err());
     }
 }

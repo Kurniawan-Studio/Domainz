@@ -218,8 +218,10 @@ fn identical_posts_tie_break_by_recency_not_likes() {
 
 #[test]
 fn invalid_config_and_invalid_signals_are_errors_not_panics() {
-    let mut config = RankingConfig::default();
-    config.relevance_weight = 2.0;
+    let config = RankingConfig {
+        relevance_weight: 2.0,
+        ..Default::default()
+    };
     let engine = RecommendationEngine::new(config);
     assert!(
         engine

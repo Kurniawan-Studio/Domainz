@@ -37,6 +37,7 @@ API boundary:
 GET  /api/feed?profile=student|researcher|cold&limit=10
 POST /api/feed        { "profile": {...}, "posts": [...], "limit": 10 }
 GET  /api/books?profile=student&limit=10
+POST /api/books       { "profile": {...}, "books": [...], "limit": 10 }
 ```
 
 ## Stack
